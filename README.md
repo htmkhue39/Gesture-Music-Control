@@ -94,6 +94,40 @@ with HandDetector(num_hands=1) as detector:
 
 For video, use `HandDetector(video=True)` and pass `timestamp_ms` to `detect`. `hand.landmarks` are normalized image coordinates, `hand.world` are metres. Pass images as they are (not mirrored): `hand.handedness` is then the person's real hand. Flipping an image before `detect` swaps Left/Right. The demo mirrors only what it shows on screen.
 
+## Data: HaGRIDv2 subset and landmarks (tasks 5 and 6)
+
+Gestures (task 4): palm = play/pause, like = volume up, dislike = volume down, peace = next, call = previous, plus no_gesture.
+Everything goes into `data/`, which git ignores.
+
+```bash
+# 1. Download a subset: only the chosen images are fetched from the remote zips (not 205 GB).
+python scripts/download_hagrid_subset.py --per-class 50      # quick test first
+python scripts/download_hagrid_subset.py                     # 1500 per class (~8-11 GB of traffic)
+python scripts/download_hagrid_subset.py --classes palm like dislike peace call no_gesture stop rock ok   # with backups
+# -> data/hagrid/images/<class>/*.jpg, data/hagrid/manifest.csv, data/hagrid/download_summary.csv
+# no_gesture also gets the idle second hand from gesture images (source=idle_hand), 300 per class.
+
+# 1b. IPN Hand video frames: Throw left (G05) -> throw_left, Throw right (G06) -> throw_right,
+#     non-gesture (D0X) -> no_gesture. Downloads the 5 video archives (4.6 GB) from the official
+#     Google Drive with gdown (pip install gdown), then saves only the frames of those segments.
+python scripts/download_ipn_subset.py --videos 2             # quick test first
+python scripts/download_ipn_subset.py                        # all 200 videos (every 3rd D0X frame)
+# -> data/ipn/images/<label>/<video>_<frame>.jpg, data/ipn/manifest.csv, data/ipn/download_summary.csv
+#    person = first two parts of the video name (e.g. 1CM1_1): 50 people x 4 videos.
+
+# 2. Landmarks: one CSV row per hand sample (label, source, user_id, split, 21 landmarks in pixels + world landmarks).
+#    Reads data/hagrid/manifest.csv and data/ipn/manifest.csv (whichever exist).
+python scripts/extract_landmarks.py --limit 50               # quick test first
+python scripts/extract_landmarks.py                          # all samples
+# -> data/landmarks_raw.csv and data/landmarks_raw_summary.csv
+#    (hand-found rate per class, and hagrid_diff = how close our landmarks are to HaGRID's own)
+```
+
+IPN Hand is CC BY 4.0 (cite Benitez-Garcia et al., ICPR 2020). HaGRIDv2 is CC BY-SA 4.0-like (cite Nuzhdin et al., 2024).
+
+Both scripts can be stopped with Ctrl+C and restarted; finished images are skipped.
+If the server refuses partial downloads, download `<class>.zip` with a browser and add `--local-zip-dir <folder>`.
+
 ## Project layout
 
 - `src/` - reusable code (`landmarks.py`: `HandDetector`)
