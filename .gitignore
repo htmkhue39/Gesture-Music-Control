@@ -225,3 +225,10 @@ __marimo__/
 # Claude Code / superpowers working files (local only)
 .superpowers/
 docs/superpowers/
+
+# ---- project data: never commit (big, and our clips show faces) ----
+data/
+recordings/
+*.mp4
+*.avi
+*.mov
