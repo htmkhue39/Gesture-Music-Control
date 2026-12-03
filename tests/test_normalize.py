@@ -13,7 +13,9 @@ def _hand(seed=0):
     lm = np.zeros((21, 3))
     lm[0] = [300, 400, 0]
     lm[9] = [300, 300, -5]          # middle MCP 100 px above the wrist
-    others = [i for i in range(1, 21) if i != 9]
+    lm[5] = [270, 310, 0]           # index MCP  } knuckle width 60 px, shorter than wrist -> MCP9,
+    lm[17] = [330, 315, 0]          # pinky MCP  } so the palm size is 100 px
+    others = [i for i in range(1, 21) if i not in (5, 9, 17)]
     lm[others] = [300, 330, 0] + rng.normal(0, 40, (len(others), 3))
     return lm
 
@@ -83,6 +85,15 @@ def test_batch_matches_single():
         assert np.allclose(out[i], one)
         assert size[i] == pytest.approx(info["palm_size"])
         assert angle[i] == pytest.approx(info["angle"])
+
+
+def test_foreshortened_hand_uses_knuckle_width():
+    """Fingers pointing at the camera: wrist -> MCP9 almost vanishes, the knuckle line does not."""
+    lm = _hand()
+    lm[9] = lm[0] + [0, -2, 0]                    # wrist -> MCP9 only 2 px
+    out, info = nz.normalize_hand(lm)
+    assert info["palm_size"] == pytest.approx(np.hypot(60, 5))   # index MCP -> pinky MCP
+    assert np.abs(out).max() < 10                  # no blow-up (dividing by 2 px would give ~100)
 
 
 def test_degenerate_hand_raises():
