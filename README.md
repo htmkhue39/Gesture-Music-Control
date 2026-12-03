@@ -123,6 +123,21 @@ python scripts/extract_landmarks.py                          # all samples
 #    (hand-found rate per class, and hagrid_diff = how close our landmarks are to HaGRID's own)
 ```
 
+## Normalization (task 9)
+
+```bash
+python scripts/normalize_landmarks.py          # data/landmarks_raw.csv -> data/landmarks_norm.csv
+```
+
+Each detected hand (`src/normalize.py`): wrist moved to (0, 0), left hands mirrored to look like right hands,
+scaled by the palm size (wrist to middle-finger MCP). Two coordinate sets are written:
+`ux0, uy0, uz0, ..., uz20` (not rotated: the direction of the hand is kept) and
+`nx0, ny0, nz0, ..., nz20` (also rotated so the middle MCP sits at (0, -1); the direction is then only in `angle`).
+Other columns: the meta columns, `palm_size`, `angle` (radians, 0 = fingers up, plus `angle_sin`, `angle_cos`).
+Rows without a hand are dropped. In code: `normalize_hand(landmarks, handedness, rotate=...)` for one hand,
+`normalize_batch` for many. Details and sources: `docs/task9-normalization.md`.
+Live check with the webcam: `python scripts/live_norm_check.py`.
+
 IPN Hand is CC BY 4.0 (cite Benitez-Garcia et al., ICPR 2020). HaGRIDv2 is CC BY-SA 4.0-like (cite Nuzhdin et al., 2024).
 
 Both scripts can be stopped with Ctrl+C and restarted; finished images are skipped.
@@ -130,8 +145,8 @@ If the server refuses partial downloads, download `<class>.zip` with a browser a
 
 ## Project layout
 
-- `src/` - reusable code (`landmarks.py`: `HandDetector`)
-- `scripts/` - runnable scripts (`webcam_demo.py`)
+- `src/` - reusable code (`landmarks.py`: `HandDetector`, `normalize.py`: landmark normalization)
+- `scripts/` - runnable scripts (`webcam_demo.py`, data download, `extract_landmarks.py`, `normalize_landmarks.py`, `live_norm_check.py`)
 - `models/` - MediaPipe model file `hand_landmarker.task` (committed)
 - `tests/` - pytest tests
 - `docs/` - project documents
