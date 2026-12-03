@@ -3,9 +3,11 @@
 Steps, for each hand of 21 MediaPipe landmarks (x, y, z):
   1. translate: the wrist (landmark 0) goes to the origin;
   2. mirror:    left hands are flipped in x, so every hand looks like a right hand;
-  3. scale:     divide by the palm size = 2-D distance wrist -> middle-finger MCP (landmark 9);
+  3. scale:     divide by the palm size = the larger of two 2-D palm distances:
+                wrist -> middle-finger MCP (0 -> 9) and index MCP -> pinky MCP (5 -> 17);
   4. rotate:    turn the hand in the image plane so wrist -> middle MCP points straight up,
-                i.e. landmark 9 ends at (0, -1) (image y grows downwards).
+                i.e. landmark 9 ends on the negative y axis at (0, -r), r <= 1 (r = 1 unless the
+                knuckle line was the longer distance); image y grows downwards.
 
 The rotation that was removed is returned as `angle` (radians, clockwise on screen, 0 =
 fingers up). Rotation makes every hand upright, so the rotated coordinates alone cannot tell
@@ -27,7 +29,7 @@ from pathlib import Path
 
 import numpy as np
 
-WRIST, MIDDLE_MCP = 0, 9
+WRIST, INDEX_MCP, MIDDLE_MCP, PINKY_MCP = 0, 5, 9, 17
 LM_COLS = [f"{a}{i}" for i in range(21) for a in "xyz"]          # raw columns (task 6 CSV)
 UPRIGHT_COLS = [f"u{a}{i}" for i in range(21) for a in "xyz"]   # steps 1-3, not rotated
 NORM_COLS = [f"n{a}{i}" for i in range(21) for a in "xyz"]      # steps 1-4, rotated upright
@@ -55,7 +57,12 @@ def normalize_batch(hands: np.ndarray, handedness=None, mirror_left: bool = True
         out[left, :, 0] *= -1
 
     v = out[:, MIDDLE_MCP, :2]
-    size = np.linalg.norm(v, axis=1)
+    # The larger of the two palm distances: when the fingers point at the camera, wrist -> MCP9
+    # shrinks towards zero (foreshortening) but the knuckle line 5 -> 17 does not, and the other
+    # way round when the hand is seen from the side. On the full data 1% of hands had
+    # wrist -> MCP9 below 0.2 x the hand extent, and dividing by it gave coordinates up to 180.
+    size = np.maximum(np.linalg.norm(v, axis=1),
+                      np.linalg.norm(lm[:, PINKY_MCP, :2] - lm[:, INDEX_MCP, :2], axis=1))
     bad = size < _EPS
     safe = np.where(bad, 1.0, size)
     out = out / safe[:, None, None]
@@ -79,7 +86,7 @@ def normalize_hand(landmarks: np.ndarray, handedness: str | None = None,
                                        None if handedness is None else [handedness],
                                        mirror_left, rotate)
     if np.isnan(size[0]):
-        raise ValueError("palm size is zero: wrist and middle MCP are at the same point")
+        raise ValueError("palm size is zero: wrist, middle, index and pinky MCPs coincide")
     return out[0], {"palm_size": float(size[0]), "angle": float(angle[0])}
 
 

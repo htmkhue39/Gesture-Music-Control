@@ -13,7 +13,7 @@ to compare these features with the normalized coordinates (tasks 11–12).
 ## 2. Features
 
 All distances are measured in the normalized frame of task 9, so the unit is the **palm
-size** (wrist to middle-finger MCP). The features therefore do not depend on hand size or
+size** (the larger of wrist → middle-finger MCP and index MCP → pinky MCP, see task 9 docs). The features therefore do not depend on hand size or
 on the distance to the camera.
 
 | Group | Columns | Count | What it captures |
@@ -34,7 +34,7 @@ alone or all 20.
 
 - **2-D (x, y) by default.** MediaPipe's z is a relative depth estimate and is noisy.
   Cucurull & Garrell (2023) got their best results without z. On our sample, 3-D was not
-  better (0.861 vs 0.864 k-NN). `--dims 3` is available.
+  better (0.861 vs 0.864 k-NN on a 338-hand sample). `--dims 3` is available.
 - **Computed from `ux` (unrotated) coordinates.** A distance does not change under rotation,
   so `ux` and `nx` give exactly the same values.
 - **Orientation is carried along.** The table also has `angle_sin`, `angle_cos` and
@@ -50,8 +50,8 @@ A distance between two points does not change when the hand is **rotated** or
 - like and dislike differ mostly by a mirror-like change (the thumb is on the other side of
   the hand, see task 9 docs Sec. 3.2), and a mirror keeps every distance.
 
-So distance features alone separate like from dislike poorly (0.883 with the 15 planned
-features, Sec. 5). Adding the hand angle from task 9 raises it to 0.945. For the classifier
+So distance features alone separate like from dislike poorly (0.871 with the 15 planned
+features, Sec. 5). Adding the hand angle from task 9 raises it to 0.949. For the classifier
 experiments: **distance features should be used together with `angle_sin` and
 `angle_cos`**. The joint-angle features of task 11 have the same blindness, since they too
 are rotation- and mirror-invariant.
@@ -90,26 +90,30 @@ python scripts/make_distance_features.py     # task 10: -> features_dist.csv
 - The CSV step: one row per hand, meta and orientation columns kept, no coordinate
   columns, distances in palm-size units.
 
-### 5.2 Full HaGRID subset
+### 5.2 Full data
 
-10,111 hands from 7,541 people (HaGRID part only; IPN frames are added later). 5-fold
+The table is built for all 64,836 hands (HaGRID and IPN). No NaN; the largest feature value
+is 8.6 palm sizes.
+
+The comparison below uses the HaGRID part: 10,111 hands from 7,541 people, 6 classes. (The
+IPN throw classes are motions, left to the swipe detector of task 18.) 5-fold
 cross-validation **split by person** (`GroupKFold` on `user_id`). k-NN (k = 5, standardized
 features) and random forest (200 trees) with default settings. These are quick first
 comparisons, not the tuned results of tasks 11–12.
 
 | Feature set | k-NN | RF | like vs dislike (k-NN) |
 | --- | --- | --- | --- |
-| 15 distances (plan) | 0.906 | 0.915 | 0.883 |
-| 20 distances (+ tip–base) | 0.923 | 0.925 | 0.908 |
-| 20 distances + angle | 0.937 | 0.938 | 0.945 |
-| `nx` coordinates (task 9, rotated) | 0.948 | 0.950 | 0.985 |
-| `nx` + angle | 0.953 | 0.953 | 0.990 |
-| `ux` coordinates (task 9, not rotated) | 0.955 | 0.953 | 0.992 |
+| 15 distances (plan) | 0.899 | 0.911 | 0.871 |
+| 20 distances (+ tip–base) | 0.921 | 0.924 | 0.907 |
+| 20 distances + angle | 0.940 | 0.939 | 0.949 |
+| `nx` coordinates (task 9, rotated) | 0.947 | 0.952 | 0.985 |
+| `nx` + angle | 0.952 | 0.954 | 0.988 |
+| `ux` coordinates (task 9, not rotated) | 0.957 | 0.957 | 0.991 |
 
-No NaN in the features. Findings:
+Findings:
 
-1. The tip–base group adds about 1–2 points over the 15 planned features.
-2. Adding the angle helps the distance features most on like vs dislike (0.908 → 0.945).
+1. The tip–base group adds about 1.5–2 points over the 15 planned features.
+2. Adding the angle helps the distance features most on like vs dislike (0.907 → 0.949).
 3. With these default models, the normalized coordinates are still ahead (by about
    1.5–2 points). Tasks 11–12 should check whether joint angles plus distances plus angle
    close that gap. Geometric features have fewer dimensions (20 + 2 vs 42), which may matter
