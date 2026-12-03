@@ -138,6 +138,17 @@ Rows without a hand are dropped. In code: `normalize_hand(landmarks, handedness,
 `normalize_batch` for many. Details and sources: `docs/task9-normalization.md`.
 Live check with the webcam: `python scripts/live_norm_check.py`.
 
+## Fingertip-distance features (task 10)
+
+```bash
+python scripts/make_distance_features.py       # data/landmarks_norm.csv -> data/features_dist.csv
+```
+
+20 distances per hand in palm-size units (`src/features.py`): 10 fingertip pairs (`tt_*`), 5 fingertip to wrist (`tw_*`),
+5 fingertip to the base of the finger (`tb_*`). The table also carries `palm_size`, `angle_sin`, `angle_cos`:
+distances cannot see the direction of the hand (thumb up vs down), so use them together with the angle.
+Details and first results: `docs/task10-distance-features.md`.
+
 IPN Hand is CC BY 4.0 (cite Benitez-Garcia et al., ICPR 2020). HaGRIDv2 is CC BY-SA 4.0-like (cite Nuzhdin et al., 2024).
 
 Both scripts can be stopped with Ctrl+C and restarted; finished images are skipped.
@@ -145,8 +156,8 @@ If the server refuses partial downloads, download `<class>.zip` with a browser a
 
 ## Project layout
 
-- `src/` - reusable code (`landmarks.py`: `HandDetector`, `normalize.py`: landmark normalization)
-- `scripts/` - runnable scripts (`webcam_demo.py`, data download, `extract_landmarks.py`, `normalize_landmarks.py`, `live_norm_check.py`)
+- `src/` - reusable code (`landmarks.py`: `HandDetector`, `normalize.py`: landmark normalization, `features.py`: distance features)
+- `scripts/` - runnable scripts (`webcam_demo.py`, data download, `extract_landmarks.py`, `normalize_landmarks.py`, `make_distance_features.py`, `live_norm_check.py`)
 - `models/` - MediaPipe model file `hand_landmarker.task` (committed)
 - `tests/` - pytest tests
 - `docs/` - project documents
