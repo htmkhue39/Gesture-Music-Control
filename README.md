@@ -149,6 +149,22 @@ python scripts/make_distance_features.py       # data/landmarks_norm.csv -> data
 distances cannot see the direction of the hand (thumb up vs down), so use them together with the angle.
 Details and first results: `docs/task10-distance-features.md`.
 
+## Classifiers (tasks 11 and 12)
+
+```bash
+python scripts/train_classifiers.py --limit 1500      # quick test on a random 1500 hands (~2 min)
+python scripts/train_classifiers.py                   # all HaGRID hands, 6 models x 4 feature sets (~30 min)
+python scripts/train_classifiers.py --models knn svm_rbf --features ux geom
+```
+
+Joint angles (`src/joint_angles.py`): 15 bend angles (3 joints per finger) and 4 spread angles between neighbouring fingers, in 3-D.
+Models (`src/classify.py`): k-NN, Naive Bayes, decision tree (task 11), random forest, linear SVM, RBF SVM (task 12),
+each tuned with an inner grid search and scored with 5-fold cross-validation split by person.
+Feature sets: `ux`, `nx`, `nx_angle` (normalized coordinates) and `geom` (distances + joint angles + hand angle).
+Output: `results/task11-12/` (`summary.csv`, `per_class.csv`, confusion matrices as PNG and CSV, `accuracy_grid.png`)
+and `data/predictions_task11-12.csv` (out-of-fold predictions, for the error analysis).
+Details and results: `docs/task11-12-classifiers.md`.
+
 IPN Hand is CC BY 4.0 (cite Benitez-Garcia et al., ICPR 2020). HaGRIDv2 is CC BY-SA 4.0-like (cite Nuzhdin et al., 2024).
 
 Both scripts can be stopped with Ctrl+C and restarted; finished images are skipped.
@@ -156,8 +172,9 @@ If the server refuses partial downloads, download `<class>.zip` with a browser a
 
 ## Project layout
 
-- `src/` - reusable code (`landmarks.py`: `HandDetector`, `normalize.py`: landmark normalization, `features.py`: distance features)
-- `scripts/` - runnable scripts (`webcam_demo.py`, data download, `extract_landmarks.py`, `normalize_landmarks.py`, `make_distance_features.py`, `live_norm_check.py`)
+- `src/` - reusable code (`landmarks.py`: `HandDetector`, `normalize.py`: landmark normalization, `features.py`: distance features, `joint_angles.py`: joint angles, `classify.py`: classifier experiments)
+- `scripts/` - runnable scripts (`webcam_demo.py`, data download, `extract_landmarks.py`, `normalize_landmarks.py`, `make_distance_features.py`, `live_norm_check.py`, `train_classifiers.py`)
+- `results/` - result tables and figures (committed, small)
 - `models/` - MediaPipe model file `hand_landmarker.task` (committed)
 - `tests/` - pytest tests
 - `docs/` - project documents
