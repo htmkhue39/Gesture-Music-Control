@@ -2,7 +2,7 @@
 
 Code: `src/joint_angles.py`, `src/classify.py`, `scripts/train_classifiers.py`. Tests: `tests/test_classify.py`.
 Input: `data/landmarks_norm.csv` (task 9) and `data/features_dist.csv` (task 10).
-Output: `results/task11-12/` (tables and figures) and `data/predictions_task11-12.csv` (out-of-fold predictions).
+Output: `results/` (tables and figures) and `data/predictions_task11-12.csv` (out-of-fold predictions).
 
 ```bash
 python scripts/train_classifiers.py --limit 1500      # quick test (~2 min)
@@ -73,7 +73,7 @@ z is left out of the coordinate sets, as in tasks 9 and 10. All features are sta
 | Linear SVM | 0.957 ± 0.003 | 0.944 ± 0.002 | 0.951 ± 0.004 | 0.949 ± 0.002 |
 | **RBF SVM** | **0.961 ± 0.002** | 0.955 ± 0.002 | **0.961 ± 0.001** | 0.959 ± 0.001 |
 
-Macro F1, macro precision and recall, chosen hyperparameters and timings: `results/task11-12/summary.csv`. Figure: `results/task11-12/accuracy_grid.png`.
+Macro F1, macro precision and recall, chosen hyperparameters and timings: `results/summary.csv`. Figure: `results/accuracy_grid.png`.
 
 ### 3.2 Per class (RBF SVM, `ux`)
 
@@ -86,7 +86,7 @@ Macro F1, macro precision and recall, chosen hyperparameters and timings: `resul
 | call | 0.968 | 0.976 | 0.972 |
 | no_gesture | 0.963 | 0.903 | 0.932 |
 
-All models and feature sets: `results/task11-12/per_class.csv`. Confusion matrices: `results/task11-12/confusion_<set>.png` (row-normalized) and `.csv` (counts).
+All models and feature sets: `results/per_class.csv`. Confusion matrices: `results/confusion_<set>.png` (row-normalized) and `.csv` (counts).
 
 ### 3.3 Timing (training on ~8,000 hands, laptop CPU)
 

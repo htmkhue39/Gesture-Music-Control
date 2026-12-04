@@ -95,7 +95,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Tasks 11-12: compare classifiers on landmark features.")
     ap.add_argument("--norm", type=Path, default=ROOT / "data" / "landmarks_norm.csv")
     ap.add_argument("--dist", type=Path, default=ROOT / "data" / "features_dist.csv")
-    ap.add_argument("--out", type=Path, default=ROOT / "results" / "task11-12")
+    ap.add_argument("--out", type=Path, default=ROOT / "results")
     ap.add_argument("--predictions", type=Path, default=ROOT / "data" / "predictions_task11-12.csv")
     ap.add_argument("--models", nargs="+", default=ALL_MODELS, choices=ALL_MODELS)
     ap.add_argument("--features", nargs="+", default=list(FEATURE_SETS), choices=list(FEATURE_SETS))
