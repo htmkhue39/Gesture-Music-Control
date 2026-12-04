@@ -161,7 +161,7 @@ Joint angles (`src/joint_angles.py`): 15 bend angles (3 joints per finger) and 4
 Models (`src/classify.py`): k-NN, Naive Bayes, decision tree (task 11), random forest, linear SVM, RBF SVM (task 12),
 each tuned with an inner grid search and scored with 5-fold cross-validation split by person.
 Feature sets: `ux`, `nx`, `nx_angle` (normalized coordinates) and `geom` (distances + joint angles + hand angle).
-Output: `results/task11-12/` (`summary.csv`, `per_class.csv`, confusion matrices as PNG and CSV, `accuracy_grid.png`)
+Output: `results/` (`summary.csv`, `per_class.csv`, confusion matrices as PNG and CSV, `accuracy_grid.png`)
 and `data/predictions_task11-12.csv` (out-of-fold predictions, for the error analysis).
 Details and results: `docs/task11-12-classifiers.md`.
 
