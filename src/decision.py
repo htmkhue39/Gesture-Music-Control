@@ -1,0 +1,161 @@
+"""Decision rule (task 15): turn per-frame predictions into music commands.
+
+The classifier gives one (label, confidence) per video frame. Acting on every frame would
+fire commands on noise, so a command is sent only when the same gesture is predicted for
+several frames in a row, each above a confidence threshold. A held gesture fires once;
+to fire it again the hand must leave the gesture for a few frames ("re-arm").
+
+Research and the reasons for the default values: docs/task15-decision-rule.md.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Iterable, Mapping
+
+# Gesture -> command, as chosen in task 4. Labels that are not keys here (no_gesture,
+# backup classes) never send a command.
+DEFAULT_COMMANDS: dict[str, str] = {
+    "palm": "play_pause",
+    "like": "volume_up",
+    "dislike": "volume_down",
+    "peace": "next",
+    "call": "previous",
+}
+
+
+@dataclass(frozen=True)
+class Prediction:
+    """The classifier's output for one frame.
+
+    label: the predicted class, or None when no hand was found in the frame.
+    confidence: the probability of that class, between 0 and 1.
+    """
+
+    label: str | None
+    confidence: float
+
+
+@dataclass(frozen=True)
+class RuleSettings:
+    """Settings of the decision rule. All durations are counted in frames.
+
+    The milliseconds in the comments assume a webcam at 30 frames per second.
+    """
+
+    # Frames in a row the same gesture must be seen before its command is sent (~200 ms).
+    min_frames: int = 6
+    # Lowest confidence for a frame to count. Frames below it break the run.
+    threshold: float = 0.75
+    # Frames without a gesture before that same gesture can fire again (~100 ms).
+    # Stops a one-frame detection gap from toggling play/pause twice.
+    rearm_frames: int = 3
+    # Gestures whose command repeats while the gesture is held (volume up and down).
+    repeat_classes: frozenset[str] = frozenset({"like", "dislike"})
+    # Frames after the first command before the first repeat (~600 ms).
+    repeat_delay: int = 18
+    # Frames between two repeats after that (~300 ms).
+    repeat_every: int = 9
+    # Gesture -> command map.
+    commands: Mapping[str, str] = field(default_factory=lambda: dict(DEFAULT_COMMANDS))
+
+    def __post_init__(self) -> None:
+        if self.min_frames < 1:
+            raise ValueError(f"min_frames must be at least 1, got {self.min_frames}")
+        if not 0 < self.threshold <= 1:
+            raise ValueError(f"threshold must be in (0, 1], got {self.threshold}")
+        if self.rearm_frames < 0:
+            raise ValueError(f"rearm_frames must be 0 or more, got {self.rearm_frames}")
+        if self.repeat_delay < 1:
+            raise ValueError(f"repeat_delay must be at least 1, got {self.repeat_delay}")
+        if self.repeat_every < 1:
+            raise ValueError(f"repeat_every must be at least 1, got {self.repeat_every}")
+
+
+class DecisionRule:
+    """Stateful decision rule: feed it one prediction per frame with `update`.
+
+    Use this in a live loop (one call per webcam frame). For a recorded list of predictions,
+    `to_commands` does the loop for you.
+    """
+
+    def __init__(self, settings: RuleSettings | None = None) -> None:
+        self.settings = settings if settings is not None else RuleSettings()
+        self.reset()
+
+    def reset(self) -> None:
+        """Forget everything seen so far, e.g. when the camera restarts."""
+        # The gesture seen in the current run of frames, and how many frames in a row.
+        self.run_label: str | None = None
+        self.run_length = 0
+        # The gesture that fired last; it cannot fire again until it is re-armed.
+        self.locked_label: str | None = None
+        self.frames_without_locked = 0
+
+    def update(self, prediction: Prediction) -> str | None:
+        """Take the prediction for the next frame; return a command to send, or None."""
+        frame_label = self._counted_label(prediction)
+        self._extend_run(frame_label)
+        self._update_lock(frame_label)
+        if self._should_fire():
+            self.locked_label = self.run_label
+            self.frames_without_locked = 0
+            return self.settings.commands[self.run_label]
+        return None
+
+    def _counted_label(self, prediction: Prediction) -> str | None:
+        """The frame's label if it is confident enough to count, else None.
+
+        Written as `confidence >= threshold` on purpose: a NaN confidence compares False,
+        so a broken model output simply does not count.
+        """
+        if prediction.label is None:
+            return None
+        if prediction.confidence >= self.settings.threshold:
+            return prediction.label
+        return None
+
+    def _extend_run(self, frame_label: str | None) -> None:
+        """Grow the current run if the frame continues it, otherwise start a new one."""
+        if frame_label is not None and frame_label == self.run_label:
+            self.run_length += 1
+        elif frame_label is None:
+            self.run_label = None
+            self.run_length = 0
+        else:
+            self.run_label = frame_label
+            self.run_length = 1
+
+    def _update_lock(self, frame_label: str | None) -> None:
+        """Release the last fired gesture after enough frames without it."""
+        if self.locked_label is None:
+            return
+        if frame_label == self.locked_label:
+            self.frames_without_locked = 0
+            return
+        self.frames_without_locked += 1
+        if self.frames_without_locked >= self.settings.rearm_frames:
+            self.locked_label = None
+
+    def _should_fire(self) -> bool:
+        """True on the frame where an unlocked gesture with a command reaches min_frames."""
+        if self.run_label not in self.settings.commands:
+            return False
+        if self.run_label == self.locked_label:
+            return False
+        return self.run_length == self.settings.min_frames
+
+
+def to_commands(predictions: Iterable[Prediction],
+                settings: RuleSettings | None = None) -> list[tuple[int, str]]:
+    """Run the decision rule over a stream of predictions.
+
+    Returns (frame index, command) for every command sent, frame indices counted from 0.
+    This is the end product of task 15: predictions in, commands out.
+    """
+    rule = DecisionRule(settings)
+    sent = []
+    for frame_index, prediction in enumerate(predictions):
+        command = rule.update(prediction)
+        if command is not None:
+            sent.append((frame_index, command))
+    return sent
