@@ -11,7 +11,9 @@ Research and the reasons for the default values: docs/task15-decision-rule.md.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Iterable, Mapping
+from typing import Iterable, Mapping, Sequence
+
+import numpy as np
 
 # Gesture -> command, as chosen in task 4. Labels that are not keys here (no_gesture,
 # backup classes) never send a command.
@@ -181,3 +183,28 @@ def to_commands(predictions: Iterable[Prediction],
         if command is not None:
             sent.append((frame_index, command))
     return sent
+
+
+def pick_hand(hand_landmarks: Sequence[np.ndarray]) -> int | None:
+    """Choose which detected hand to classify: the one whose wrist is highest in the image.
+
+    hand_landmarks: one (21, 3) array per detected hand, in normalized image coordinates
+    (`hand.landmarks` from src/landmarks.py), so a smaller y is higher in the image.
+    Returns the index of the chosen hand (the first one on a tie), or None if there is no hand.
+
+    Why: an idle second hand is often classified as a gesture with high confidence, so a
+    threshold cannot filter it. In 1,319 HaGRID images with a gesturing and an idle hand,
+    the gesturing hand had the higher wrist 90.6 % of the time. HaGRID photos are posed;
+    check this on webcam clips (task 16).
+    """
+    best_index = None
+    best_wrist_y = None
+    for index, landmarks in enumerate(hand_landmarks):
+        landmarks = np.asarray(landmarks)
+        if landmarks.ndim != 2 or landmarks.shape[0] != 21 or landmarks.shape[1] < 2:
+            raise ValueError(f"expected (21, 2 or 3) landmarks per hand, got {landmarks.shape}")
+        wrist_y = landmarks[0, 1]
+        if best_wrist_y is None or wrist_y < best_wrist_y:
+            best_index = index
+            best_wrist_y = wrist_y
+    return best_index

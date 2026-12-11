@@ -5,9 +5,10 @@ Each stream is written as a timeline of `frames(label, count)` blocks, so a test
 are 0-based. Unless a test says otherwise the default settings apply: 6 frames in a row,
 confidence >= 0.75, re-arm after 3 frames, volume repeats after 18 frames and then every 9.
 """
+import numpy as np
 import pytest
 
-from src.decision import DecisionRule, Prediction, RuleSettings, to_commands
+from src.decision import DecisionRule, Prediction, RuleSettings, pick_hand, to_commands
 
 
 def frames(label, count, confidence=0.9):
@@ -119,3 +120,33 @@ def test_repeat_classes_are_a_setting():
 def test_flicker_inside_a_volume_hold_does_not_fire_twice():
     stream = frames("like", 10) + frames(None, 1) + frames("like", 10)
     assert to_commands(stream) == [(5, "volume_up")]
+
+
+# --- Choosing which hand to listen to -------------------------------------------------------
+
+def hand_with_wrist_y(y):
+    """A hand whose only meaningful point is the wrist (landmark 0) at image height y."""
+    landmarks = np.zeros((21, 3))
+    landmarks[0, 1] = y
+    return landmarks
+
+
+def test_pick_hand_chooses_the_highest_wrist():
+    assert pick_hand([hand_with_wrist_y(0.8), hand_with_wrist_y(0.3)]) == 1
+
+
+def test_pick_hand_with_one_hand_returns_it():
+    assert pick_hand([hand_with_wrist_y(0.5)]) == 0
+
+
+def test_pick_hand_with_no_hands_returns_none():
+    assert pick_hand([]) is None
+
+
+def test_pick_hand_tie_returns_the_first():
+    assert pick_hand([hand_with_wrist_y(0.4), hand_with_wrist_y(0.4)]) == 0
+
+
+def test_pick_hand_rejects_wrong_shape():
+    with pytest.raises(ValueError):
+        pick_hand([np.zeros((5, 3))])
