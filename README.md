@@ -184,10 +184,37 @@ to_commands([Prediction("palm", 0.9)] * 8)   # -> [(5, "play_pause")]
 Research behind the values (confidence sources, thresholds, idle hands): `python scripts/confidence_study.py`,
 details in `docs/task15-decision-rule.md`.
 
+## Landmark sequences and filters (task 13)
+
+Needs the IPN archives and annotations from `download_ipn_subset.py` (step 1b above).
+
+```bash
+python scripts/extract_sequences.py --videos 2   # quick test: 2 videos, 14 clips
+python scripts/extract_sequences.py              # all IPN throw_left / throw_right / no_gesture clips
+python scripts/filter_sequences.py               # moving average (5 frames) and low-pass (alpha 1/3)
+```
+
+Each IPN segment becomes one clip: every frame (plus 15 frames before and after) goes through a video-mode
+`HandDetector`, giving `data/sequences/raw/<clip_id>.npz` (landmarks in pixels per frame, NaN without a hand)
+and the index `data/sequences/clips.csv`. The videos are unpacked once to `data/ipn/videos/` (~4.8 GB).
+`filter_sequences.py` writes `data/sequences/filtered/<clip_id>.npz` (`lm`, `lm_ma`, `lm_lp`),
+`results/task13_sequences_summary.csv` and `results/task13_wrist_example.png`.
+
+The filters (`src/filters.py`) are causal and work frame by frame, so the live demo can use them too:
+
+```python
+from src.filters import MovingAverage, LowPass, filter_sequence
+smooth = LowPass(alpha=1/3)
+y = smooth(hand.landmarks)                       # live, one frame at a time
+y_all = filter_sequence(z["lm"], MovingAverage(5))   # a whole clip; NaN frames reset the filter
+```
+
+Details (file format, filter formulas and their lag): `docs/task13-landmark-sequences.md`.
+
 ## Project layout
 
-- `src/` - reusable code (`landmarks.py`: `HandDetector`, `normalize.py`: landmark normalization, `features.py`: distance features, `joint_angles.py`: joint angles, `classify.py`: classifier experiments, `decision.py`: decision rule)
-- `scripts/` - runnable scripts (`webcam_demo.py`, data download, `extract_landmarks.py`, `normalize_landmarks.py`, `make_distance_features.py`, `live_norm_check.py`, `train_classifiers.py`, `confidence_study.py`)
+- `src/` - reusable code (`landmarks.py`: `HandDetector`, `normalize.py`: landmark normalization, `features.py`: distance features, `joint_angles.py`: joint angles, `classify.py`: classifier experiments, `decision.py`: decision rule, `filters.py`: moving average and low-pass filters)
+- `scripts/` - runnable scripts (`webcam_demo.py`, data download, `extract_landmarks.py`, `normalize_landmarks.py`, `make_distance_features.py`, `live_norm_check.py`, `train_classifiers.py`, `confidence_study.py`, `extract_sequences.py`, `filter_sequences.py`)
 - `results/` - result tables and figures (committed, small)
 - `models/` - MediaPipe model file `hand_landmarker.task` (committed)
 - `tests/` - pytest tests
