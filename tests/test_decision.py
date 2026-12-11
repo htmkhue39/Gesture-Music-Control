@@ -15,7 +15,7 @@ def frames(label, count, confidence=0.9):
     return [Prediction(label, confidence)] * count
 
 
-# --- Firing once (task 1 of the plan) -------------------------------------------------------
+# --- Firing once ------------------------------------------------------------------------------------
 
 def test_gesture_held_long_enough_fires_once():
     assert to_commands(frames("palm", 30)) == [(5, "play_pause")]
@@ -93,3 +93,29 @@ def test_reset_forgets_the_current_run():
 def test_invalid_settings_raise_value_error(bad):
     with pytest.raises(ValueError):
         RuleSettings(**bad)
+
+
+# --- Repeating volume commands while held ---------------------------------------------------
+
+def test_volume_repeats_while_held():
+    # fires at 5, then 5 + 18 = 23, then every 9 frames: 32 (41 is past the end)
+    assert to_commands(frames("like", 40)) == [(5, "volume_up"), (23, "volume_up"), (32, "volume_up")]
+
+
+def test_repeat_stops_when_gesture_is_released():
+    stream = frames("dislike", 24) + frames(None, 20)
+    assert to_commands(stream) == [(5, "volume_down"), (23, "volume_down")]
+
+
+def test_one_shot_gesture_does_not_repeat_when_held():
+    assert to_commands(frames("peace", 60)) == [(5, "next")]
+
+
+def test_repeat_classes_are_a_setting():
+    settings = RuleSettings(repeat_classes=frozenset())
+    assert to_commands(frames("like", 60), settings) == [(5, "volume_up")]
+
+
+def test_flicker_inside_a_volume_hold_does_not_fire_twice():
+    stream = frames("like", 10) + frames(None, 1) + frames("like", 10)
+    assert to_commands(stream) == [(5, "volume_up")]

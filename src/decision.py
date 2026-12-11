@@ -3,7 +3,8 @@
 The classifier gives one (label, confidence) per video frame. Acting on every frame would
 fire commands on noise, so a command is sent only when the same gesture is predicted for
 several frames in a row, each above a confidence threshold. A held gesture fires once;
-to fire it again the hand must leave the gesture for a few frames ("re-arm").
+to fire it again the hand must leave the gesture for a few frames ("re-arm"). Volume
+gestures are the exception: holding them repeats the command, like holding a key.
 
 Research and the reasons for the default values: docs/task15-decision-rule.md.
 """
@@ -87,6 +88,8 @@ class DecisionRule:
         # The gesture seen in the current run of frames, and how many frames in a row.
         self.run_label: str | None = None
         self.run_length = 0
+        # Whether the current run has already sent its command (needed for repeats).
+        self.run_has_fired = False
         # The gesture that fired last; it cannot fire again until it is re-armed.
         self.locked_label: str | None = None
         self.frames_without_locked = 0
@@ -96,7 +99,8 @@ class DecisionRule:
         frame_label = self._counted_label(prediction)
         self._extend_run(frame_label)
         self._update_lock(frame_label)
-        if self._should_fire():
+        if self._should_fire() or self._should_repeat():
+            self.run_has_fired = True
             self.locked_label = self.run_label
             self.frames_without_locked = 0
             return self.settings.commands[self.run_label]
@@ -121,9 +125,11 @@ class DecisionRule:
         elif frame_label is None:
             self.run_label = None
             self.run_length = 0
+            self.run_has_fired = False
         else:
             self.run_label = frame_label
             self.run_length = 1
+            self.run_has_fired = False
 
     def _update_lock(self, frame_label: str | None) -> None:
         """Release the last fired gesture after enough frames without it."""
@@ -143,6 +149,22 @@ class DecisionRule:
         if self.run_label == self.locked_label:
             return False
         return self.run_length == self.settings.min_frames
+
+    def _should_repeat(self) -> bool:
+        """True on the frames where a held volume gesture sends its command again.
+
+        Only a run that already fired repeats: first after `repeat_delay` more frames, then
+        every `repeat_every` frames, for as long as the run lasts.
+        """
+        if not self.run_has_fired:
+            return False
+        if self.run_label not in self.settings.repeat_classes:
+            return False
+        frames_after_first_repeat = (self.run_length - self.settings.min_frames
+                                     - self.settings.repeat_delay)
+        if frames_after_first_repeat < 0:
+            return False
+        return frames_after_first_repeat % self.settings.repeat_every == 0
 
 
 def to_commands(predictions: Iterable[Prediction],
