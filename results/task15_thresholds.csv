@@ -1,0 +1,29 @@
+model,threshold,gesture_right_accepted,gesture_wrong_accepted,idle_fires,no_gesture_class_fires
+SVC probability=True (Platt),0.0,0.9822,0.0025,0.1861,0.0108
+SVC probability=True (Platt),0.5,0.9812,0.0019,0.1846,0.0095
+SVC probability=True (Platt),0.6,0.9793,0.0018,0.1831,0.0061
+SVC probability=True (Platt),0.7,0.9759,0.001,0.1801,0.0041
+SVC probability=True (Platt),0.8,0.9671,0.0008,0.1771,0.0034
+SVC probability=True (Platt),0.9,0.9409,0.0003,0.1703,0.0027
+SVC probability=True (Platt),0.95,0.8358,0.0,0.15,0.002
+"CalibratedClassifierCV(SVC, ensemble=False)",0.0,0.9847,0.0027,0.1869,0.0162
+"CalibratedClassifierCV(SVC, ensemble=False)",0.5,0.9847,0.0026,0.1861,0.0162
+"CalibratedClassifierCV(SVC, ensemble=False)",0.6,0.9845,0.0025,0.1861,0.0162
+"CalibratedClassifierCV(SVC, ensemble=False)",0.7,0.9845,0.0025,0.1861,0.0162
+"CalibratedClassifierCV(SVC, ensemble=False)",0.8,0.9845,0.0025,0.1861,0.0162
+"CalibratedClassifierCV(SVC, ensemble=False)",0.9,0.9834,0.0025,0.1846,0.0149
+"CalibratedClassifierCV(SVC, ensemble=False)",0.95,0.0023,0.0,0.0015,0.0
+Random forest (300 trees),0.0,0.9784,0.003,0.1854,0.0196
+Random forest (300 trees),0.5,0.9733,0.0021,0.1816,0.0135
+Random forest (300 trees),0.6,0.9663,0.0014,0.1786,0.0095
+Random forest (300 trees),0.7,0.9529,0.0005,0.1733,0.0041
+Random forest (300 trees),0.8,0.9248,0.0,0.1628,0.002
+Random forest (300 trees),0.9,0.83,0.0,0.1477,0.0
+Random forest (300 trees),0.95,0.6584,0.0,0.1055,0.0
+"k-NN (k=15, distance)",0.0,0.9784,0.0059,0.1914,0.0311
+"k-NN (k=15, distance)",0.5,0.9766,0.0042,0.1876,0.0236
+"k-NN (k=15, distance)",0.6,0.974,0.003,0.1846,0.0182
+"k-NN (k=15, distance)",0.7,0.9702,0.0021,0.1831,0.0162
+"k-NN (k=15, distance)",0.8,0.9595,0.0014,0.1771,0.0115
+"k-NN (k=15, distance)",0.9,0.8783,0.0007,0.1605,0.0047
+"k-NN (k=15, distance)",0.95,0.5965,0.0001,0.1093,0.0014

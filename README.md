@@ -123,6 +123,11 @@ python scripts/extract_landmarks.py                          # all samples
 #    (hand-found rate per class, and hagrid_diff = how close our landmarks are to HaGRID's own)
 ```
 
+IPN Hand is CC BY 4.0 (cite Benitez-Garcia et al., ICPR 2020). HaGRIDv2 is CC BY-SA 4.0-like (cite Nuzhdin et al., 2024).
+
+Both scripts can be stopped with Ctrl+C and restarted; finished images are skipped.
+If the server refuses partial downloads, download `<class>.zip` with a browser and add `--local-zip-dir <folder>`.
+
 ## Normalization (task 9)
 
 ```bash
@@ -165,15 +170,24 @@ Output: `results/` (`summary.csv`, `per_class.csv`, confusion matrices as PNG an
 and `data/predictions_task11-12.csv` (out-of-fold predictions, for the error analysis).
 Details and results: `docs/task11-12-classifiers.md`.
 
-IPN Hand is CC BY 4.0 (cite Benitez-Garcia et al., ICPR 2020). HaGRIDv2 is CC BY-SA 4.0-like (cite Nuzhdin et al., 2024).
+## Decision rule (task 15)
 
-Both scripts can be stopped with Ctrl+C and restarted; finished images are skipped.
-If the server refuses partial downloads, download `<class>.zip` with a browser and add `--local-zip-dir <folder>`.
+`src/decision.py` turns per-frame predictions into music commands: a gesture fires only after 6 frames in a row
+with confidence >= 0.75, fires once per hold (volume gestures repeat while held), and must be released for 3 frames
+before it can fire again. All values are settings (`RuleSettings`). `pick_hand` chooses the hand with the highest wrist.
+
+```python
+from src.decision import Prediction, to_commands
+to_commands([Prediction("palm", 0.9)] * 8)   # -> [(5, "play_pause")]
+```
+
+Research behind the values (confidence sources, thresholds, idle hands): `python scripts/confidence_study.py`,
+details in `docs/task15-decision-rule.md`.
 
 ## Project layout
 
-- `src/` - reusable code (`landmarks.py`: `HandDetector`, `normalize.py`: landmark normalization, `features.py`: distance features, `joint_angles.py`: joint angles, `classify.py`: classifier experiments)
-- `scripts/` - runnable scripts (`webcam_demo.py`, data download, `extract_landmarks.py`, `normalize_landmarks.py`, `make_distance_features.py`, `live_norm_check.py`, `train_classifiers.py`)
+- `src/` - reusable code (`landmarks.py`: `HandDetector`, `normalize.py`: landmark normalization, `features.py`: distance features, `joint_angles.py`: joint angles, `classify.py`: classifier experiments, `decision.py`: decision rule)
+- `scripts/` - runnable scripts (`webcam_demo.py`, data download, `extract_landmarks.py`, `normalize_landmarks.py`, `make_distance_features.py`, `live_norm_check.py`, `train_classifiers.py`, `confidence_study.py`)
 - `results/` - result tables and figures (committed, small)
 - `models/` - MediaPipe model file `hand_landmarker.task` (committed)
 - `tests/` - pytest tests
