@@ -123,6 +123,11 @@ python scripts/extract_landmarks.py                          # all samples
 #    (hand-found rate per class, and hagrid_diff = how close our landmarks are to HaGRID's own)
 ```
 
+IPN Hand is CC BY 4.0 (cite Benitez-Garcia et al., ICPR 2020). HaGRIDv2 is CC BY-SA 4.0-like (cite Nuzhdin et al., 2024).
+
+Both scripts can be stopped with Ctrl+C and restarted; finished images are skipped.
+If the server refuses partial downloads, download `<class>.zip` with a browser and add `--local-zip-dir <folder>`.
+
 ## Normalization (task 9)
 
 ```bash
@@ -178,11 +183,6 @@ to_commands([Prediction("palm", 0.9)] * 8)   # -> [(5, "play_pause")]
 
 Research behind the values (confidence sources, thresholds, idle hands): `python scripts/confidence_study.py`,
 details in `docs/task15-decision-rule.md`.
-
-IPN Hand is CC BY 4.0 (cite Benitez-Garcia et al., ICPR 2020). HaGRIDv2 is CC BY-SA 4.0-like (cite Nuzhdin et al., 2024).
-
-Both scripts can be stopped with Ctrl+C and restarted; finished images are skipped.
-If the server refuses partial downloads, download `<class>.zip` with a browser and add `--local-zip-dir <folder>`.
 
 ## Project layout
 

@@ -1,5 +1,5 @@
-cue,pairs,picks_gesturing_hand
-wrist (landmark 0) higher,1319,0.906
-middle-finger MCP (landmark 9) higher,1319,0.877
-larger palm size,1319,0.651
-higher MediaPipe hand score,1319,0.486
+cue,pairs,picks_gesturing_hand,ties
+wrist (landmark 0) higher,1319,0.906,0.017
+middle-finger MCP (landmark 9) higher,1319,0.877,0.018
+larger palm size,1319,0.651,0.017
+higher MediaPipe hand score,1319,0.486,0.019
