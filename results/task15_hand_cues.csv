@@ -1,0 +1,5 @@
+cue,pairs,picks_gesturing_hand
+wrist (landmark 0) higher,1319,0.906
+middle-finger MCP (landmark 9) higher,1319,0.877
+larger palm size,1319,0.651
+higher MediaPipe hand score,1319,0.486
