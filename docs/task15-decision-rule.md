@@ -17,18 +17,18 @@ dislike = volume down, peace = next, call = previous, no_gesture = nothing.
 
 ## 1. Where the confidence comes from
 
-Setup: the HaGRID part of the landmark table (10,111 hands from 7,541 people, of which 1,327
-idle second hands), `ux` features, fixed hyperparameters from task 12 (RBF SVM C = 10,
+Setup: the HaGRID part of the landmark table (10,111 hands from 7,541 people: 7,304 gesture
+hands, 1,327 idle second hands, 1,480 hands of the no_gesture class), `ux` features, fixed hyperparameters from task 12 (RBF SVM C = 10,
 γ = scale), out-of-fold probabilities from `StratifiedGroupKFold` (5 folds, groups = person).
 ECE = expected calibration error with 15 bins (lower is better). "Single" = one
 `predict_proba` call on one hand, as in the live demo.
 
-| Confidence source | Accuracy | ECE | Log loss | Single hand |
-| --- | --- | --- | --- | --- |
-| `SVC(probability=True)` (libsvm Platt scaling) | 0.961 | **0.005** | **0.173** | 0.27 ms |
-| `CalibratedClassifierCV(SVC(), method="sigmoid", ensemble=False)` | 0.962 | 0.030 | 0.246 | 0.90 ms |
-| Random forest, 300 trees, `n_jobs=1` | 0.957 | 0.027 | 0.256 | 10.2 ms |
-| k-NN, k = 15, distance weights | 0.955 | 0.027 | 0.668 | 0.95 ms |
+| Confidence source | Accuracy | ECE | Log loss | Single hand | `predict` ≠ argmax |
+| --- | --- | --- | --- | --- | --- |
+| `SVC(probability=True)` (libsvm Platt scaling) | 0.961 | **0.005** | **0.173** | 0.26 ms | 30 |
+| `CalibratedClassifierCV(SVC(), method="sigmoid", ensemble=False)` | 0.962 | 0.030 | 0.246 | 0.89 ms | 0 |
+| Random forest, 300 trees, `n_jobs=1` | 0.957 | 0.027 | 0.256 | 10.3 ms | 0 |
+| k-NN, k = 15, distance weights | 0.955 | 0.027 | 0.668 | 0.94 ms | 0 |
 
 Findings:
 
@@ -43,26 +43,28 @@ Findings:
    0.95: a threshold of 0.9 keeps 98 % of the gestures and 0.95 keeps 0.2 %. The probabilities
    are calibrated on average but carry almost no ranking information.
 4. Random forest and k-NN give usable but less sharp confidences. Random forest is also slow
-   for one hand at a time (10.2 ms with 300 trees).
+   for one hand at a time (10.3 ms with 300 trees).
 
 ## 2. What a threshold buys
 
-Out-of-fold, per hand. "Right" and "wrong" count the five gesture classes (8,577 hands
-whose true label is not no_gesture); "idle fires" counts idle hands predicted as a gesture.
+Out-of-fold, per hand. "Right" and "wrong" are shares of the 7,304 gesture hands; the last
+two columns are shares of the 1,327 idle second hands and of the 1,480 no_gesture-class
+hands that are predicted as a gesture.
 
 `SVC(probability=True)`:
 
-| Threshold | Gesture right and accepted | Gesture wrong and accepted | Idle hands that fire |
-| --- | --- | --- | --- |
-| 0 | 0.982 | 0.0025 | 0.186 |
-| 0.5 | 0.981 | 0.0019 | 0.185 |
-| 0.6 | 0.979 | 0.0018 | 0.183 |
-| 0.7 | 0.976 | 0.0010 | 0.180 |
-| 0.8 | 0.967 | 0.0008 | 0.177 |
-| 0.9 | 0.941 | 0.0003 | 0.170 |
-| 0.95 | 0.836 | 0.0000 | 0.150 |
+| Threshold | Gesture right and accepted | Gesture wrong and accepted | Idle hands that fire | no_gesture-class hands that fire |
+| --- | --- | --- | --- | --- |
+| 0 | 0.982 | 0.0025 | 0.186 | 0.011 |
+| 0.5 | 0.981 | 0.0019 | 0.185 | 0.010 |
+| 0.6 | 0.979 | 0.0018 | 0.183 | 0.006 |
+| 0.7 | 0.976 | 0.0010 | 0.180 | 0.004 |
+| 0.8 | 0.967 | 0.0008 | 0.177 | 0.003 |
+| 0.9 | 0.941 | 0.0003 | 0.170 | 0.003 |
+| 0.95 | 0.836 | 0.0000 | 0.150 | 0.002 |
 
-Random forest, for comparison: at 0.7, 0.953 / 0.0005 / 0.173; at 0.8, 0.925 / 0.0000 / 0.163.
+Random forest, for comparison: at 0.7, 0.953 / 0.0005 / 0.173 / 0.004; at 0.8,
+0.925 / 0.0000 / 0.163 / 0.002.
 
 Findings:
 
@@ -70,7 +72,10 @@ Findings:
    and keeps 97–98 % of the correct gestures.
 2. **A threshold does not stop idle hands.** The idle hands that the model gets wrong, it
    gets wrong with high confidence: 18.6 % fire at threshold 0, still 17.0 % at 0.9.
-3. **Several frames in a row will not stop them either** if the idle hand stays still, since it
+3. **The no_gesture class itself is not the problem.** Only 1.1 % of those hands are
+   predicted as a gesture, and a threshold of 0.8 cuts that to 0.3 %. The false-activation
+   risk is the idle second hand.
+4. **Several frames in a row will not stop them either** if the idle hand stays still, since it
    then gives the same wrong class frame after frame. This cannot be measured on still
    images; it needs the webcam clips of task 16.
 
@@ -79,12 +84,17 @@ Findings:
 In the 1,319 HaGRID images with both a gesturing hand and an idle hand
 (`data/landmarks_raw.csv`), how often does a simple cue pick the gesturing hand?
 
-| Cue | Picks the gesturing hand |
-| --- | --- |
-| Wrist (landmark 0) higher in the image (smaller y) | **0.906** |
-| Middle-finger MCP (landmark 9) higher | 0.877 |
-| Larger palm size | 0.651 |
-| Higher MediaPipe hand score | 0.486 |
+| Cue | Picks the gesturing hand | Tie |
+| --- | --- | --- |
+| Wrist (landmark 0) higher in the image (smaller y) | **0.906** | 0.017 |
+| Middle-finger MCP (landmark 9) higher | 0.877 | 0.018 |
+| Larger palm size | 0.651 | 0.017 |
+| Higher MediaPipe hand score | 0.486 | 0.019 |
+
+A tie (equal values) is counted as not picking the gesturing hand; `pick_hand` then takes
+the first hand. The ties are 23 pairs (1.7 %) whose two rows hold identical landmarks: the
+landmark extraction matched the same detected hand to both HaGRID boxes, so these pairs
+cannot be decided by any cue.
 
 **Listening only to the hand whose wrist is highest** is a strong, cheap cue against idle
 hands. HaGRID images are posed photos, so the figure must be checked on webcam clips

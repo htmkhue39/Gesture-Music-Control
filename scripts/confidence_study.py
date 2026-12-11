@@ -79,15 +79,17 @@ def load_hands(limit: int | None, seed: int = 0) -> dict:
             "source": sources[rows]}
 
 
-def out_of_fold_probabilities(make_model, hands: dict) -> tuple[np.ndarray, list[str], float]:
+def out_of_fold_probabilities(make_model, hands: dict) -> tuple[np.ndarray, list[str], float, int]:
     """Probabilities for every hand from a model that never saw that person.
 
-    Returns (probabilities, class order, ms for one predict_proba call on a single hand).
+    Returns (probabilities, class order, ms for one predict_proba call on a single hand,
+    number of hands where `predict` disagrees with the argmax of `predict_proba`).
     """
     X, y, groups = hands["X"], hands["y"], hands["groups"]
     folds = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=0)
     probabilities = None
     classes = None
+    disagreements = 0
     for train, test in folds.split(X, y, groups):
         model = Pipeline([("scale", StandardScaler()), ("clf", make_model())])
         with warnings.catch_warnings():
@@ -99,12 +101,14 @@ def out_of_fold_probabilities(make_model, hands: dict) -> tuple[np.ndarray, list
             classes = list(model.classes_)
             probabilities = np.zeros((len(y), len(classes)))
         probabilities[test] = model.predict_proba(X[test])
+        argmax_labels = np.array(classes)[probabilities[test].argmax(axis=1)]
+        disagreements += int((model.predict(X[test]) != argmax_labels).sum())
     single_hand = X[test][:1]
     start = time.perf_counter()
     for _ in range(100):
         model.predict_proba(single_hand)
     single_ms = (time.perf_counter() - start) / 100 * 1000
-    return probabilities, classes, single_ms
+    return probabilities, classes, single_ms, disagreements
 
 
 def calibration_error(confidence: np.ndarray, correct: np.ndarray) -> float:
@@ -120,7 +124,7 @@ def calibration_error(confidence: np.ndarray, correct: np.ndarray) -> float:
 
 
 def confidence_row(name: str, probabilities: np.ndarray, classes: list[str], y: np.ndarray,
-                   single_ms: float) -> dict:
+                   single_ms: float, disagreements: int) -> dict:
     """One row of the 'where the confidence comes from' table."""
     predicted = np.array(classes)[probabilities.argmax(axis=1)]
     confidence = probabilities.max(axis=1)
@@ -129,16 +133,22 @@ def confidence_row(name: str, probabilities: np.ndarray, classes: list[str], y: 
     log_loss = -np.log(np.clip(true_class_probability, 1e-12, 1)).mean()
     return {"model": name, "accuracy": round(correct.mean(), 4),
             "ece": round(calibration_error(confidence, correct), 4),
-            "log_loss": round(log_loss, 3), "single_hand_ms": round(single_ms, 2)}
+            "log_loss": round(log_loss, 3), "single_hand_ms": round(single_ms, 2),
+            "predict_vs_argmax_disagree": disagreements}
 
 
 def threshold_rows(name: str, probabilities: np.ndarray, classes: list[str], y: np.ndarray,
                    source: np.ndarray) -> list[dict]:
-    """What each threshold keeps: right gestures, wrong gestures, and idle hands that fire."""
+    """What each threshold keeps: right gestures, wrong gestures, and no_gesture hands that fire.
+
+    no_gesture hands come in two kinds, reported separately: idle second hands of gesture
+    images (source idle_hand) and the HaGRID no_gesture class (source class).
+    """
     predicted = np.array(classes)[probabilities.argmax(axis=1)]
     confidence = probabilities.max(axis=1)
     is_gesture = y != NO_GESTURE
     is_idle = source == "idle_hand"
+    is_no_gesture_class = (y == NO_GESTURE) & (source == "class")
     predicts_gesture = predicted != NO_GESTURE
     rows = []
     for threshold in THRESHOLDS:
@@ -146,11 +156,22 @@ def threshold_rows(name: str, probabilities: np.ndarray, classes: list[str], y: 
         right = is_gesture & (predicted == y) & accepted
         wrong = is_gesture & (predicted != y) & predicts_gesture & accepted
         idle_fires = is_idle & predicts_gesture & accepted
+        no_gesture_class_fires = is_no_gesture_class & predicts_gesture & accepted
         rows.append({"model": name, "threshold": threshold,
                      "gesture_right_accepted": round(right.sum() / is_gesture.sum(), 4),
                      "gesture_wrong_accepted": round(wrong.sum() / is_gesture.sum(), 4),
-                     "idle_fires": round(idle_fires.sum() / is_idle.sum(), 4)})
+                     "idle_fires": round(idle_fires.sum() / is_idle.sum(), 4),
+                     "no_gesture_class_fires":
+                         round(no_gesture_class_fires.sum() / is_no_gesture_class.sum(), 4)})
     return rows
+
+
+def cue_shares(pairs_values, gesturing_wins) -> tuple[float, float]:
+    """Share of (gesturing, idle) value pairs where the cue picks the gesturing hand, and
+    share of ties, where the cue cannot choose (pick_hand then takes the first hand)."""
+    wins = sum(1 for g, i in pairs_values if gesturing_wins(g, i))
+    ties = sum(1 for g, i in pairs_values if g == i)
+    return round(wins / len(pairs_values), 3), round(ties / len(pairs_values), 3)
 
 
 def hand_cue_rows() -> list[dict]:
@@ -167,22 +188,28 @@ def hand_cue_rows() -> list[dict]:
         idle = [h for h in hands if h["source"] == "idle_hand"]
         pairs += [(g, i) for g in gesturing for i in idle]
 
-    def share(picks_gesturing) -> float:
-        return round(sum(picks_gesturing(g, i) for g, i in pairs) / len(pairs), 3)
-
     def size(hand):
         return palm_size[(hand["image_id"], hand["hand_idx"])]
 
-    return [
-        {"cue": "wrist (landmark 0) higher", "pairs": len(pairs),
-         "picks_gesturing_hand": share(lambda g, i: float(g["y0"]) < float(i["y0"]))},
-        {"cue": "middle-finger MCP (landmark 9) higher", "pairs": len(pairs),
-         "picks_gesturing_hand": share(lambda g, i: float(g["y9"]) < float(i["y9"]))},
-        {"cue": "larger palm size", "pairs": len(pairs),
-         "picks_gesturing_hand": share(lambda g, i: size(g) > size(i))},
-        {"cue": "higher MediaPipe hand score", "pairs": len(pairs),
-         "picks_gesturing_hand": share(lambda g, i: float(g["hand_score"]) > float(i["hand_score"]))},
+    def lower_is_better(g, i):
+        return g < i
+
+    def higher_is_better(g, i):
+        return g > i
+
+    cues = [
+        ("wrist (landmark 0) higher", lambda hand: float(hand["y0"]), lower_is_better),
+        ("middle-finger MCP (landmark 9) higher", lambda hand: float(hand["y9"]), lower_is_better),
+        ("larger palm size", size, higher_is_better),
+        ("higher MediaPipe hand score", lambda hand: float(hand["hand_score"]), higher_is_better),
     ]
+    rows = []
+    for cue_name, value_of, gesturing_wins in cues:
+        pairs_values = [(value_of(g), value_of(i)) for g, i in pairs]
+        wins, ties = cue_shares(pairs_values, gesturing_wins)
+        rows.append({"cue": cue_name, "pairs": len(pairs), "picks_gesturing_hand": wins,
+                     "ties": ties})
+    return rows
 
 
 def print_table(title: str, rows: list[dict]) -> None:
@@ -200,11 +227,15 @@ def main() -> None:
     args = parser.parse_args()
 
     hands = load_hands(args.limit)
-    print(f"{len(hands['y'])} hands, {(hands['source'] == 'idle_hand').sum()} idle")
+    print(f"{len(hands['y'])} hands: {(hands['y'] != NO_GESTURE).sum()} gesture, "
+          f"{(hands['source'] == 'idle_hand').sum()} idle, "
+          f"{((hands['y'] == NO_GESTURE) & (hands['source'] == 'class')).sum()} no_gesture class")
     confidence_table, threshold_table = [], []
     for name, make_model in MODELS.items():
-        probabilities, classes, single_ms = out_of_fold_probabilities(make_model, hands)
-        confidence_table.append(confidence_row(name, probabilities, classes, hands["y"], single_ms))
+        probabilities, classes, single_ms, disagreements = out_of_fold_probabilities(make_model,
+                                                                                     hands)
+        confidence_table.append(confidence_row(name, probabilities, classes, hands["y"],
+                                               single_ms, disagreements))
         threshold_table += threshold_rows(name, probabilities, classes, hands["y"], hands["source"])
     cue_table = hand_cue_rows()
 

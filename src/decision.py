@@ -10,6 +10,7 @@ Research and the reasons for the default values: docs/task15-decision-rule.md.
 """
 from __future__ import annotations
 
+import numbers
 from dataclasses import dataclass, field
 from typing import Iterable, Mapping, Sequence
 
@@ -62,16 +63,25 @@ class RuleSettings:
     commands: Mapping[str, str] = field(default_factory=lambda: dict(DEFAULT_COMMANDS))
 
     def __post_init__(self) -> None:
-        if self.min_frames < 1:
-            raise ValueError(f"min_frames must be at least 1, got {self.min_frames}")
+        _check_frame_count("min_frames", self.min_frames, minimum=1)
+        _check_frame_count("rearm_frames", self.rearm_frames, minimum=0)
+        _check_frame_count("repeat_delay", self.repeat_delay, minimum=1)
+        _check_frame_count("repeat_every", self.repeat_every, minimum=1)
         if not 0 < self.threshold <= 1:
             raise ValueError(f"threshold must be in (0, 1], got {self.threshold}")
-        if self.rearm_frames < 0:
-            raise ValueError(f"rearm_frames must be 0 or more, got {self.rearm_frames}")
-        if self.repeat_delay < 1:
-            raise ValueError(f"repeat_delay must be at least 1, got {self.repeat_delay}")
-        if self.repeat_every < 1:
-            raise ValueError(f"repeat_every must be at least 1, got {self.repeat_every}")
+
+
+def _check_frame_count(name: str, value: object, minimum: int) -> None:
+    """Raise ValueError unless `value` is a whole number of frames >= minimum.
+
+    Frame counts are compared with `==` (a run fires when it *equals* min_frames), so a
+    value like 2.5 would silently never fire. NumPy integers are fine; bool is rejected,
+    although Python treats it as an int.
+    """
+    if isinstance(value, bool) or not isinstance(value, numbers.Integral):
+        raise ValueError(f"{name} must be a whole number of frames, got {value!r}")
+    if value < minimum:
+        raise ValueError(f"{name} must be at least {minimum}, got {value}")
 
 
 class DecisionRule:

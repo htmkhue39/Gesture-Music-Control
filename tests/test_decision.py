@@ -96,6 +96,8 @@ def test_reset_forgets_the_current_run():
 @pytest.mark.parametrize("bad", [
     {"min_frames": 0}, {"threshold": 0.0}, {"threshold": 1.5},
     {"rearm_frames": -1}, {"repeat_delay": 0}, {"repeat_every": 0},
+    # frame counts must be whole numbers: with 2.5 the run would never equal min_frames
+    {"min_frames": 2.5}, {"rearm_frames": 1.0}, {"repeat_delay": "18"}, {"repeat_every": True},
 ])
 def test_invalid_settings_raise_value_error(bad):
     with pytest.raises(ValueError):
