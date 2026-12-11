@@ -100,7 +100,8 @@ class DecisionRule:
         """Take the prediction for the next frame; return a command to send, or None."""
         frame_label = self._counted_label(prediction)
         self._extend_run(frame_label)
-        self._update_lock(frame_label)
+        self._update_lock(prediction.label)
+        self._resume_held_gesture()
         if self._should_fire() or self._should_repeat():
             self.run_has_fired = True
             self.locked_label = self.run_label
@@ -133,16 +134,33 @@ class DecisionRule:
             self.run_length = 1
             self.run_has_fired = False
 
-    def _update_lock(self, frame_label: str | None) -> None:
-        """Release the last fired gesture after enough frames without it."""
+    def _update_lock(self, raw_label: str | None) -> None:
+        """Release the last fired gesture after enough frames without it.
+
+        Uses the raw label, whatever its confidence: a less confident frame of the same
+        gesture means the hand is still there, so it must not re-arm (otherwise a held palm
+        whose confidence dips would toggle play/pause twice).
+        """
         if self.locked_label is None:
             return
-        if frame_label == self.locked_label:
+        if raw_label == self.locked_label:
             self.frames_without_locked = 0
             return
         self.frames_without_locked += 1
         if self.frames_without_locked >= self.settings.rearm_frames:
             self.locked_label = None
+
+    def _resume_held_gesture(self) -> None:
+        """Treat a locked gesture that builds a full run again as the same, continuing hold.
+
+        After a short gap (a dropped or uncertain frame) the gesture starts a new run while it
+        is still locked. That run must not fire again, but it must still repeat for volume
+        gestures, so it is marked as already fired.
+        """
+        if self.run_label is None or self.run_label != self.locked_label:
+            return
+        if self.run_length == self.settings.min_frames:
+            self.run_has_fired = True
 
     def _should_fire(self) -> bool:
         """True on the frame where an unlocked gesture with a command reaches min_frames."""

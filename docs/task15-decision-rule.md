@@ -130,10 +130,14 @@ Each frame gives a `Prediction(label, confidence)`; `label=None` means no hand. 
 2. **Fire.** When a run reaches `min_frames` and its label has a command, the command is sent
    and the label is *locked*. Holding the gesture longer sends nothing more.
 3. **Re-arm.** The locked label is released after `rearm_frames` frames in a row without it.
-   A short detection gap inside a hold therefore does not fire again. Another gesture is not
+   A frame of the locked label below the threshold still counts as "with it": the hand has
+   not left the gesture, it is only less certain (the two-threshold idea of Sec. 4). A short
+   detection gap inside a hold therefore does not fire again. Another gesture is not
    blocked: it fires as soon as its own run reaches `min_frames`.
 4. **Repeat.** For `repeat_classes` (like, dislike) a run that fired sends its command again
    after `repeat_delay` more frames, then every `repeat_every` frames, until the run ends.
+   If a short gap splits the hold, the new run of the still-locked gesture continues
+   repeating (counted from the new run) instead of stopping.
 
 Settings (`RuleSettings`), in frames; milliseconds at 30 fps:
 
