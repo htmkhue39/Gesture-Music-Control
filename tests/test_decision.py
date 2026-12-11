@@ -63,6 +63,12 @@ def test_same_gesture_fires_again_after_rearm():
     assert to_commands(stream) == [(5, "play_pause"), (14, "play_pause")]
 
 
+def test_confidence_dip_of_the_held_gesture_does_not_rearm():
+    # still the same palm, only less sure: the hand never left the gesture
+    stream = frames("palm", 8) + frames("palm", 3, confidence=0.7) + frames("palm", 8)
+    assert to_commands(stream) == [(5, "play_pause")]
+
+
 def test_switching_gesture_fires_the_new_command():
     stream = frames("palm", 6) + frames("peace", 6)
     assert to_commands(stream) == [(5, "play_pause"), (11, "next")]
@@ -120,6 +126,13 @@ def test_repeat_classes_are_a_setting():
 def test_flicker_inside_a_volume_hold_does_not_fire_twice():
     stream = frames("like", 10) + frames(None, 1) + frames("like", 10)
     assert to_commands(stream) == [(5, "volume_up")]
+
+
+def test_volume_keeps_repeating_after_a_dropped_frame():
+    # the hold continues after the gap: its new run counts as already fired, so it repeats
+    # once that run reaches 6 + 18 = 24 frames (frames 11..34)
+    stream = frames("like", 10) + frames(None, 1) + frames("like", 30)
+    assert to_commands(stream) == [(5, "volume_up"), (34, "volume_up")]
 
 
 # --- Choosing which hand to listen to -------------------------------------------------------
