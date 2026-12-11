@@ -1,0 +1,5 @@
+model,accuracy,ece,log_loss,single_hand_ms
+SVC probability=True (Platt),0.9611,0.0054,0.173,0.27
+"CalibratedClassifierCV(SVC, ensemble=False)",0.962,0.03,0.246,0.9
+Random forest (300 trees),0.9572,0.0274,0.256,10.24
+"k-NN (k=15, distance)",0.9547,0.0269,0.668,0.95
