@@ -194,11 +194,8 @@ python scripts/extract_sequences.py              # all IPN throw_left / throw_ri
 python scripts/filter_sequences.py               # moving average (5 frames) and low-pass (alpha 1/3)
 ```
 
-Each IPN segment becomes one clip: every frame (plus 15 frames before and after) goes through a video-mode
-`HandDetector`, giving `data/sequences/raw/<clip_id>.npz` (landmarks in pixels per frame, NaN without a hand)
-and the index `data/sequences/clips.csv`. The videos are unpacked once to `data/ipn/videos/` (~4.8 GB).
-`filter_sequences.py` writes `data/sequences/filtered/<clip_id>.npz` (`lm`, `lm_ma`, `lm_lp`),
-`results/task13_sequences_summary.csv` and `results/task13_wrist_example.png`.
+Each IPN segment becomes one clip: every frame (plus 15 frames before and after) goes through a video-mode `HandDetector`, giving `data/sequences/raw/<clip_id>.npz` (landmarks in pixels per frame, NaN without a hand) and the index `data/sequences/clips.csv`. The videos are unpacked once to `data/ipn/videos/` (~4.8 GB).
+`filter_sequences.py` writes `data/sequences/filtered/<clip_id>.npz` (`lm`, `lm_ma`, `lm_lp`), `results/task13_sequences_summary.csv` and `results/task13_wrist_example.png`.
 
 The filters (`src/filters.py`) are causal and work frame by frame, so the live demo can use them too:
 
