@@ -211,12 +211,28 @@ y_all = filter_sequence(z["lm"], MovingAverage(5))   # a whole clip; NaN frames 
 
 Details (file format, filter formulas and their lag): `docs/task13-landmark-sequences.md`.
 
+## Live control of the music player (task 16)
+
+Show a gesture to the webcam and the music player that is playing reacts: palm = play/pause,
+like = volume up, dislike = volume down, peace = next, call = previous. The program presses the
+keyboard's media keys, so any player that listens to them works (YouTube Music in a browser,
+Spotify, Apple Music, Windows media apps).
+
+```bash
+python scripts/gesture_control.py --dry-run     # print the commands, press no keys
+python scripts/gesture_control.py               # press the media keys for real
+python scripts/train_final_model.py             # only to retrain models/gesture_svm.joblib (~5 s)
+```
+
+On macOS, allow your terminal in System Settings > Privacy & Security > Accessibility the first time.
+Options, latency and known limits: `docs/task16-live-control.md`.
+
 ## Project layout
 
-- `src/` - reusable code (`landmarks.py`: `HandDetector`, `normalize.py`: landmark normalization, `features.py`: distance features, `joint_angles.py`: joint angles, `classify.py`: classifier experiments, `decision.py`: decision rule, `filters.py`: moving average and low-pass filters)
-- `scripts/` - runnable scripts (`webcam_demo.py`, data download, `extract_landmarks.py`, `normalize_landmarks.py`, `make_distance_features.py`, `live_norm_check.py`, `train_classifiers.py`, `confidence_study.py`, `extract_sequences.py`, `filter_sequences.py`)
+- `src/` - reusable code (`landmarks.py`: `HandDetector`, `normalize.py`: landmark normalization, `features.py`: distance features, `joint_angles.py`: joint angles, `classify.py`: classifier experiments, `decision.py`: decision rule, `filters.py`: moving average and low-pass filters, `gesture_model.py`: live gesture model, `media_keys.py`: media keys)
+- `scripts/` - runnable scripts (`webcam_demo.py`, data download, `extract_landmarks.py`, `normalize_landmarks.py`, `make_distance_features.py`, `live_norm_check.py`, `train_classifiers.py`, `confidence_study.py`, `extract_sequences.py`, `filter_sequences.py`, `train_final_model.py`, `gesture_control.py`)
 - `results/` - result tables and figures (committed, small)
-- `models/` - MediaPipe model file `hand_landmarker.task` (committed)
+- `models/` - MediaPipe model file `hand_landmarker.task` and the gesture model `gesture_svm.joblib` (committed)
 - `tests/` - pytest tests
 - `docs/` - project documents
 - `requirements.txt` - pinned dependencies
