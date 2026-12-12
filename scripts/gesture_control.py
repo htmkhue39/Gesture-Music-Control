@@ -1,0 +1,220 @@
+"""Task 16: control the music player with hand gestures from the webcam.
+
+    python scripts/gesture_control.py --dry-run     # print the commands, press no keys
+    python scripts/gesture_control.py               # press the media keys for real
+
+Every frame: MediaPipe finds up to 2 hands -> the highest hand is chosen (task 15) ->
+the SVM gives a label and a confidence -> the decision rule (task 15) decides whether to
+send a command -> the command is pressed as a media key (palm = play/pause, like = volume up,
+dislike = volume down, peace = next, call = previous). q or Esc quits.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import sys
+import time
+from collections import defaultdict, deque
+from contextlib import nullcontext
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import cv2
+import numpy as np
+
+from scripts.webcam_demo import draw_hands, mirror_hands, open_camera
+from src.decision import DecisionRule, Prediction, RuleSettings, pick_hand
+from src.gesture_model import DEFAULT_MODEL_PATH, GestureClassifier, hand_features, hand_to_pixels
+from src.landmarks import Hand, HandDetector
+from src.media_keys import PERMISSION_HINT, MediaKeySender, PrintSender
+
+WINDOW = "Gesture Music Control"
+WHITE = (255, 255, 255)
+GREEN = (0, 255, 0)
+YELLOW = (0, 255, 255)
+NO_HAND = Prediction(None, 0.0)
+COMMAND_SHOWN_SECONDS = 1.0
+
+
+def classify_frame(hands: list[Hand], width: int, height: int,
+                   classifier) -> tuple[Prediction, int | None]:
+    """Classify the highest hand of one frame.
+
+    Returns the prediction and the index of the chosen hand. No hand, or a hand whose
+    landmarks cannot be normalized (all points on top of each other), gives
+    (Prediction(None, 0.0), None).
+    """
+    chosen = pick_hand([hand.landmarks for hand in hands])
+    if chosen is None:
+        return NO_HAND, None
+    hand = hands[chosen]
+    try:
+        features = hand_features(hand_to_pixels(hand, width, height), hand.handedness)
+    except ValueError:
+        return NO_HAND, None
+    return classifier.predict(features), chosen
+
+
+def step(hands: list[Hand], width: int, height: int, classifier,
+         rule: DecisionRule) -> tuple[Prediction, str | None, int | None]:
+    """One frame of the loop: classify, then let the decision rule decide.
+
+    Returns (prediction, command or None, chosen hand index or None).
+    """
+    prediction, chosen = classify_frame(hands, width, height, classifier)
+    command = rule.update(prediction)
+    return prediction, command, chosen
+
+
+class LatencyStats:
+    """Collect timings in milliseconds per stage and summarize them at the end."""
+
+    def __init__(self):
+        self.times: dict[str, list[float]] = defaultdict(list)
+
+    def add(self, name: str, ms: float) -> None:
+        self.times[name].append(ms)
+
+    def summary(self) -> dict[str, tuple[float, float]]:
+        """{stage: (median ms, 95th percentile ms)}."""
+        return {name: (float(np.median(values)), float(np.percentile(values, 95)))
+                for name, values in self.times.items()}
+
+
+class FrameLog:
+    """Write one CSV row per frame, to tune the decision rule later on real clips."""
+
+    COLUMNS = ["frame", "time_ms", "label", "confidence", "command"]
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+
+    def __enter__(self) -> "FrameLog":
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._file = open(self.path, "w", newline="", encoding="utf-8")
+        self._writer = csv.writer(self._file)
+        self._writer.writerow(self.COLUMNS)
+        return self
+
+    def write(self, frame: int, time_ms: int, prediction: Prediction, command: str | None) -> None:
+        self._writer.writerow([frame, time_ms, prediction.label or "",
+                               round(prediction.confidence, 4), command or ""])
+
+    def __exit__(self, *exc) -> None:
+        self._file.close()
+
+
+def parse_args(argv: list[str] | None):
+    defaults = RuleSettings()
+    parser = argparse.ArgumentParser(description="Control the music player with hand gestures.")
+    parser.add_argument("--dry-run", action="store_true", help="print commands, press no keys")
+    parser.add_argument("--camera", type=int, default=0, help="camera index (default 0)")
+    parser.add_argument("--model", type=Path, default=DEFAULT_MODEL_PATH)
+    parser.add_argument("--threshold", type=float, default=defaults.threshold,
+                        help=f"minimum confidence for a frame to count (default {defaults.threshold})")
+    parser.add_argument("--min-frames", type=int, default=defaults.min_frames,
+                        help=f"frames in a row before a command (default {defaults.min_frames})")
+    parser.add_argument("--log", type=Path, help="write every frame's prediction to this CSV")
+    return parser.parse_args(argv)
+
+
+def draw_status(frame: np.ndarray, prediction: Prediction, rule: DecisionRule,
+                last_command: str | None, fps: float, frame_ms: float) -> None:
+    """Write what the program sees and does on the (mirrored) frame."""
+    if prediction.label is None:
+        seen = "no hand"
+    else:
+        seen = f"{prediction.label} {prediction.confidence:.2f}"
+    progress = f"{min(rule.run_length, rule.settings.min_frames)}/{rule.settings.min_frames}"
+    cv2.putText(frame, f"{seen}   frames {progress}", (10, 30),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.8, GREEN, 2)
+    cv2.putText(frame, f"FPS {fps:.1f}   {frame_ms:.0f} ms/frame", (10, 60),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.6, WHITE, 2)
+    if last_command:
+        cv2.putText(frame, f"-> {last_command}", (10, 100),
+                    cv2.FONT_HERSHEY_SIMPLEX, 1.1, YELLOW, 3)
+    cv2.putText(frame, "q / Esc to quit", (10, frame.shape[0] - 10),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.6, WHITE, 1)
+
+
+def print_latency(stats: LatencyStats) -> None:
+    print("\nLatency per frame (ms): median / 95th percentile")
+    for name, (median, p95) in stats.summary().items():
+        print(f"  {name:<10}{median:7.1f} / {p95:.1f}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    if not args.model.exists():
+        print(f"{args.model} not found: run python scripts/train_final_model.py first.")
+        return 1
+    classifier = GestureClassifier.load(args.model)
+    rule = DecisionRule(RuleSettings(min_frames=args.min_frames, threshold=args.threshold))
+    sender = PrintSender() if args.dry_run else MediaKeySender()
+    print("Dry run: commands are printed, no keys are pressed." if args.dry_run
+          else "Commands are pressed as media keys. Keep one music player open.")
+    if not args.dry_run and sys.platform == "darwin":
+        print("If nothing happens: " + PERMISSION_HINT)
+
+    try:
+        cap = open_camera(args.camera)
+    except RuntimeError as e:
+        print(e)
+        return 1
+
+    stats = LatencyStats()
+    frame_times: deque[float] = deque(maxlen=30)
+    last_command, last_command_time = None, 0.0
+    log_context = FrameLog(args.log) if args.log else nullcontext()
+    try:
+        with log_context as log, HandDetector(video=True, num_hands=2) as detector:
+            frame_index = 0
+            while True:
+                ok, frame = cap.read()
+                if not ok:
+                    print("Camera stopped sending frames.")
+                    break
+                start = time.perf_counter()
+                height, width = frame.shape[:2]
+                # Detect on the raw frame (correct handedness); show a mirror view.
+                hands = detector.detect(frame, timestamp_ms=int(time.monotonic() * 1000))
+                detected = time.perf_counter()
+                prediction, command, chosen = step(hands, width, height, classifier, rule)
+                classified = time.perf_counter()
+                if command is not None:
+                    sender.send(command)
+                    last_command, last_command_time = command, time.monotonic()
+                if log:
+                    log.write(frame_index, int(time.monotonic() * 1000), prediction, command)
+
+                stats.add("detect", (detected - start) * 1000)
+                stats.add("classify", (classified - detected) * 1000)
+                stats.add("frame", (classified - start) * 1000)
+                frame_times.append(time.monotonic())
+                fps = 0.0
+                if len(frame_times) > 1 and frame_times[-1] > frame_times[0]:
+                    fps = (len(frame_times) - 1) / (frame_times[-1] - frame_times[0])
+                if time.monotonic() - last_command_time > COMMAND_SHOWN_SECONDS:
+                    last_command = None
+
+                view = cv2.flip(frame, 1)
+                if chosen is not None:
+                    draw_hands(view, mirror_hands([hands[chosen]]))
+                draw_status(view, prediction, rule, last_command, fps, (classified - start) * 1000)
+                cv2.imshow(WINDOW, view)
+                frame_index += 1
+                if cv2.waitKey(1) & 0xFF in (ord("q"), 27):
+                    break
+                if cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
+                    break
+    finally:
+        cap.release()
+        cv2.destroyAllWindows()
+        if stats.times:
+            print_latency(stats)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
