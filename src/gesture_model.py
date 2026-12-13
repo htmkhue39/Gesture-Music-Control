@@ -79,19 +79,18 @@ class GestureClassifier:
         self.pipeline = pipeline
         self.classes = [str(c) for c in pipeline.classes_]
 
-    def predict(self, features: np.ndarray) -> Prediction:
-        """Label = class with the highest probability, confidence = that probability.
-
-        We never call `pipeline.predict`: with probability=True it can disagree with
-        `predict_proba` (task 15 docs, Sec. 1), and then label and confidence would not match.
-        """
+    def probabilities(self, features: np.ndarray) -> dict[str, float]:
+        """{class: probability} for one hand, in the order of `self.classes`."""
         features = np.asarray(features, dtype=np.float64)
         if features.shape != (len(UX_COLS),):
             raise ValueError(f"expected {len(UX_COLS)} features, got shape {features.shape}")
         with _quiet_probability_warning():
-            probabilities = self.pipeline.predict_proba(features[None])[0]
-        best = int(np.argmax(probabilities))
-        return Prediction(self.classes[best], float(probabilities[best]))
+            values = self.pipeline.predict_proba(features[None])[0]
+        return {label: float(p) for label, p in zip(self.classes, values)}
+
+    def predict(self, features: np.ndarray) -> Prediction:
+        """Label = class with the highest probability, confidence = that probability."""
+        return best_prediction(self.probabilities(features))
 
     def save(self, path: Path) -> None:
         """Save the pipeline with the class list and feature names it was trained on."""
@@ -112,6 +111,18 @@ class GestureClassifier:
                              f"{list(expected_classes)}; retrain with "
                              "python scripts/train_final_model.py")
         return cls(saved["pipeline"])
+
+
+def best_prediction(probabilities: dict[str, float]) -> Prediction:
+    """The most likely class and its probability; no class at all gives Prediction(None, 0).
+
+    We never call `pipeline.predict`: with probability=True it can disagree with
+    `predict_proba` (task 15 docs, Sec. 1), and then label and confidence would not match.
+    """
+    if not probabilities:
+        return Prediction(None, 0.0)
+    label = max(probabilities, key=probabilities.get)
+    return Prediction(label, probabilities[label])
 
 
 @contextmanager

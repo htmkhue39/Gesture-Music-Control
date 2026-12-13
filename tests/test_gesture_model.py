@@ -8,7 +8,8 @@ import pytest
 
 from src.classify import UX_COLS
 from src.decision import Prediction
-from src.gesture_model import GestureClassifier, hand_features, hand_to_pixels, train_model
+from src.gesture_model import (GestureClassifier, best_prediction, hand_features, hand_to_pixels,
+                               train_model)
 from src.landmarks import Hand
 from src.normalize import LM_COLS
 
@@ -114,3 +115,18 @@ def test_predict_rejects_wrong_shape():
     classifier = GestureClassifier(train_model(X, y))
     with pytest.raises(ValueError):
         classifier.predict(np.zeros(40))
+
+
+def test_probabilities_match_predict():
+    X, y = three_class_data()
+    classifier = GestureClassifier(train_model(X, y))
+    sample = X[35]
+    probabilities = classifier.probabilities(sample)
+    assert list(probabilities) == classifier.classes
+    assert sum(probabilities.values()) == pytest.approx(1.0)
+    assert classifier.predict(sample) == best_prediction(probabilities)
+
+
+def test_best_prediction():
+    assert best_prediction({"palm": 0.2, "like": 0.7, "call": 0.1}) == Prediction("like", 0.7)
+    assert best_prediction({}) == Prediction(None, 0.0)

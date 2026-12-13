@@ -7,16 +7,19 @@ from src.decision import DecisionRule, Prediction, RuleSettings
 from src.landmarks import Hand
 
 
-class FakeClassifier:
-    """Always predicts the same thing and remembers the features it was given."""
+LIKE = {"like": 0.9, "palm": 0.1}
 
-    def __init__(self, prediction=Prediction("like", 0.9)):
-        self.prediction = prediction
+
+class FakeClassifier:
+    """Always gives the same probabilities and remembers the features it was given."""
+
+    def __init__(self, probabilities=LIKE):
+        self.result = probabilities
         self.seen = []
 
-    def predict(self, features):
+    def probabilities(self, features):
         self.seen.append(np.asarray(features))
-        return self.prediction
+        return self.result
 
 
 def make_hand(wrist_y: float, spread: float = 0.2) -> Hand:
@@ -29,16 +32,16 @@ def make_hand(wrist_y: float, spread: float = 0.2) -> Hand:
     return Hand(landmarks=points, world=points.copy(), handedness="Right", score=0.9)
 
 
-def test_no_hand_gives_empty_prediction():
-    assert gc.classify_frame([], 640, 480, FakeClassifier()) == (Prediction(None, 0.0), None)
+def test_no_hand_gives_no_probabilities():
+    assert gc.classify_frame([], 640, 480, FakeClassifier()) == ({}, None)
 
 
 def test_highest_hand_is_classified():
     low, high = make_hand(0.9), make_hand(0.6, spread=0.3)
     classifier = FakeClassifier()
-    prediction, chosen = gc.classify_frame([low, high], 640, 480, classifier)
+    probabilities, chosen = gc.classify_frame([low, high], 640, 480, classifier)
     assert chosen == 1
-    assert prediction == Prediction("like", 0.9)
+    assert probabilities == LIKE
     expected = gc.hand_features(gc.hand_to_pixels(high, 640, 480), "Right")
     np.testing.assert_allclose(classifier.seen[0], expected)
 
@@ -46,14 +49,21 @@ def test_highest_hand_is_classified():
 def test_degenerate_hand_counts_as_no_hand():
     points = np.full((21, 3), 0.5, dtype=np.float32)
     flat = Hand(landmarks=points, world=points.copy(), handedness="Right", score=0.9)
-    assert gc.classify_frame([flat], 640, 480, FakeClassifier()) == (Prediction(None, 0.0), None)
+    assert gc.classify_frame([flat], 640, 480, FakeClassifier()) == ({}, None)
 
 
 def test_step_fires_after_min_frames():
     rule = DecisionRule(RuleSettings(min_frames=3))
     classifier = FakeClassifier()
-    commands = [gc.step([make_hand(0.8)], 640, 480, classifier, rule)[1] for _ in range(3)]
-    assert commands == [None, None, "volume_up"]
+    results = [gc.step([make_hand(0.8)], 640, 480, classifier, rule) for _ in range(3)]
+    assert [r.command for r in results] == [None, None, "volume_up"]
+    assert results[0].prediction == Prediction("like", 0.9)
+    assert results[0].probabilities == LIKE and results[0].chosen == 0
+
+
+def test_step_without_hand():
+    result = gc.step([], 640, 480, FakeClassifier(), DecisionRule())
+    assert result == gc.FrameResult({}, Prediction(None, 0.0), None, None)
 
 
 def test_latency_summary():

@@ -7,6 +7,10 @@ Every frame: MediaPipe finds up to 2 hands -> the highest hand is chosen (task 1
 the SVM gives a label and a confidence -> the decision rule (task 15) decides whether to
 send a command -> the command is pressed as a media key (palm = play/pause, like = volume up,
 dislike = volume down, peace = next, call = previous). q or Esc quits.
+
+The window (task 19) shows the camera with the chosen hand in green (other hands in gray)
+and a side panel: the probability of every class for this frame, what the decision rule is
+doing, the last command and the gesture list (`src/live_view.py`).
 """
 from __future__ import annotations
 
@@ -16,6 +20,7 @@ import sys
 import time
 from collections import defaultdict, deque
 from contextlib import nullcontext
+from dataclasses import dataclass
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -25,15 +30,14 @@ import numpy as np
 
 from scripts.webcam_demo import draw_hands, mirror_hands, open_camera
 from src.decision import DecisionRule, Prediction, RuleSettings, pick_hand
-from src.gesture_model import DEFAULT_MODEL_PATH, GestureClassifier, hand_features, hand_to_pixels
+from src.gesture_model import (DEFAULT_MODEL_PATH, GestureClassifier, best_prediction,
+                               hand_features, hand_to_pixels)
 from src.landmarks import Hand, HandDetector
+from src.live_view import draw_camera_info, draw_panel, side_by_side
 from src.media_keys import PERMISSION_HINT, MediaKeySender, PrintSender
 
 WINDOW = "Gesture Music Control"
-WHITE = (255, 255, 255)
-GREEN = (0, 255, 0)
-YELLOW = (0, 255, 255)
-NO_HAND = Prediction(None, 0.0)
+OTHER_HAND_COLOUR = (150, 150, 150)    # hands that are not classified are drawn in gray
 COMMAND_SHOWN_SECONDS = 1.0
 # A Mac camera sometimes fails a few reads (often right after opening): wait this long
 # for a good frame before giving up.
@@ -53,33 +57,39 @@ def read_frame(cap, timeout_s: float = CAMERA_TIMEOUT_SECONDS) -> np.ndarray | N
 
 
 def classify_frame(hands: list[Hand], width: int, height: int,
-                   classifier) -> tuple[Prediction, int | None]:
+                   classifier) -> tuple[dict[str, float], int | None]:
     """Classify the highest hand of one frame.
 
-    Returns the prediction and the index of the chosen hand. No hand, or a hand whose
-    landmarks cannot be normalized (all points on top of each other), gives
-    (Prediction(None, 0.0), None).
+    Returns {class: probability} and the index of the chosen hand. No hand, or a hand whose
+    landmarks cannot be normalized (all points on top of each other), gives ({}, None).
     """
     chosen = pick_hand([hand.landmarks for hand in hands])
     if chosen is None:
-        return NO_HAND, None
+        return {}, None
     hand = hands[chosen]
     try:
         features = hand_features(hand_to_pixels(hand, width, height), hand.handedness)
     except ValueError:
-        return NO_HAND, None
-    return classifier.predict(features), chosen
+        return {}, None
+    return classifier.probabilities(features), chosen
+
+
+@dataclass(frozen=True)
+class FrameResult:
+    """Everything one frame of the loop produced."""
+
+    probabilities: dict[str, float]    # of the chosen hand; empty without a hand
+    prediction: Prediction             # the raw prediction: most likely class
+    command: str | None                # what the decision rule sends, if anything
+    chosen: int | None                 # index of the classified hand in `hands`
 
 
 def step(hands: list[Hand], width: int, height: int, classifier,
-         rule: DecisionRule) -> tuple[Prediction, str | None, int | None]:
-    """One frame of the loop: classify, then let the decision rule decide.
-
-    Returns (prediction, command or None, chosen hand index or None).
-    """
-    prediction, chosen = classify_frame(hands, width, height, classifier)
-    command = rule.update(prediction)
-    return prediction, command, chosen
+         rule: DecisionRule) -> FrameResult:
+    """One frame of the loop: classify (raw prediction), then let the decision rule decide."""
+    probabilities, chosen = classify_frame(hands, width, height, classifier)
+    prediction = best_prediction(probabilities)
+    return FrameResult(probabilities, prediction, rule.update(prediction), chosen)
 
 
 class LatencyStats:
@@ -134,25 +144,6 @@ def parse_args(argv: list[str] | None):
     return parser.parse_args(argv)
 
 
-def draw_status(frame: np.ndarray, prediction: Prediction, rule: DecisionRule,
-                last_command: str | None, fps: float, frame_ms: float) -> None:
-    """Write what the program sees and does on the (mirrored) frame."""
-    if prediction.label is None:
-        seen = "no hand"
-    else:
-        seen = f"{prediction.label} {prediction.confidence:.2f}"
-    progress = f"{min(rule.run_length, rule.settings.min_frames)}/{rule.settings.min_frames}"
-    cv2.putText(frame, f"{seen}   frames {progress}", (10, 30),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.8, GREEN, 2)
-    cv2.putText(frame, f"FPS {fps:.1f}   {frame_ms:.0f} ms/frame", (10, 60),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.6, WHITE, 2)
-    if last_command:
-        cv2.putText(frame, f"-> {last_command}", (10, 100),
-                    cv2.FONT_HERSHEY_SIMPLEX, 1.1, YELLOW, 3)
-    cv2.putText(frame, "q / Esc to quit", (10, frame.shape[0] - 10),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.6, WHITE, 1)
-
-
 def print_latency(stats: LatencyStats) -> None:
     print("\nLatency per frame (ms): median / 95th percentile")
     for name, (median, p95) in stats.summary().items():
@@ -198,13 +189,14 @@ def main(argv: list[str] | None = None) -> int:
                 # Detect on the raw frame (correct handedness); show a mirror view.
                 hands = detector.detect(frame, timestamp_ms=int(time.monotonic() * 1000))
                 detected = time.perf_counter()
-                prediction, command, chosen = step(hands, width, height, classifier, rule)
+                result = step(hands, width, height, classifier, rule)
                 classified = time.perf_counter()
-                if command is not None:
-                    sender.send(command)
-                    last_command, last_command_time = command, time.monotonic()
+                if result.command is not None:
+                    sender.send(result.command)
+                    last_command, last_command_time = result.command, time.monotonic()
                 if log:
-                    log.write(frame_index, int(time.monotonic() * 1000), prediction, command)
+                    log.write(frame_index, int(time.monotonic() * 1000), result.prediction,
+                              result.command)
 
                 stats.add("detect", (detected - start) * 1000)
                 stats.add("classify", (classified - detected) * 1000)
@@ -217,10 +209,13 @@ def main(argv: list[str] | None = None) -> int:
                     last_command = None
 
                 view = cv2.flip(frame, 1)
-                if chosen is not None:
-                    draw_hands(view, mirror_hands([hands[chosen]]))
-                draw_status(view, prediction, rule, last_command, fps, (classified - start) * 1000)
-                cv2.imshow(WINDOW, view)
+                others = [hand for i, hand in enumerate(hands) if i != result.chosen]
+                draw_hands(view, mirror_hands(others), colour=OTHER_HAND_COLOUR)
+                if result.chosen is not None:
+                    draw_hands(view, mirror_hands([hands[result.chosen]]))
+                draw_camera_info(view, fps, (classified - start) * 1000)
+                panel = draw_panel(height, result.probabilities, rule, last_command)
+                cv2.imshow(WINDOW, side_by_side(view, panel))
                 frame_index += 1
                 if cv2.waitKey(1) & 0xFF in (ord("q"), 27):
                     break
