@@ -1,12 +1,15 @@
-"""Filter the landmark sequences of task 13 with the moving average and the first-order low-pass.
+"""Filter the landmark sequences of task 13 with the moving average, the first-order low-pass
+and the 1-euro filter.
 
 Reads data/sequences/clips.csv and data/sequences/raw/<clip_id>.npz (scripts/extract_sequences.py)
-and writes data/sequences/filtered/<clip_id>.npz with the raw landmarks and both filtered
-versions, plus a summary table and an example plot in results/.
+and writes data/sequences/filtered/<clip_id>.npz with the raw landmarks and the three filtered
+versions, plus a summary table and an example plot (raw, moving average, low-pass) in results/.
 
 Default settings: moving average of 5 frames, and a low-pass alpha matched to it
-(2 / (5 + 1) = 1/3: same lag on a steady movement, same white-noise reduction). Task 14
-measures jitter and delay for other settings.
+(2 / (5 + 1) = 1/3: same lag on a steady movement, same white-noise reduction). The 1-euro
+default is the task 14 choice, src.filters.ONE_EURO_PX (min_cutoff 1 Hz, beta 0.03 per pixel,
+d_cutoff 1 Hz): less jitter than the 5-frame moving average when the hand is still and far less
+delay on fast moves (docs/task14-jitter-delay.md).
 """
 from __future__ import annotations
 
@@ -19,7 +22,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import numpy as np
 
-from src.filters import LowPass, MovingAverage, alpha_from_cutoff, filter_sequence, matched_alpha
+from src.filters import (ONE_EURO_PX, LowPass, MovingAverage, OneEuro, alpha_from_cutoff,
+                         filter_sequence, matched_alpha)
 
 ROOT = Path(__file__).resolve().parents[1]
 SEQ = ROOT / "data" / "sequences"
@@ -28,15 +32,17 @@ FRAME_KEYS = ("frame", "t_ms", "in_segment", "detected", "score", "handedness")
 
 
 def filter_clip(raw_path: Path, out_path: Path, ma: MovingAverage, lp_alpha: float | None,
-                lp_cutoff: float | None) -> dict:
+                lp_cutoff: float | None, oe: OneEuro | None = None) -> dict:
     with np.load(raw_path) as z:
         data = {k: z[k] for k in META + FRAME_KEYS + ("lm",)}
     alpha = lp_alpha if lp_cutoff is None else alpha_from_cutoff(lp_cutoff, float(data["fps"]))
     lp = LowPass(alpha)
+    oe = OneEuro(**ONE_EURO_PX) if oe is None else oe
     lm = data["lm"].astype(np.float64)
     data["lm_ma"] = filter_sequence(lm, ma, data["t_ms"]).astype(np.float32)
     data["lm_lp"] = filter_sequence(lm, lp, data["t_ms"]).astype(np.float32)
-    data["filters"] = np.array(f"lm_ma: {ma!r}; lm_lp: {lp!r}")
+    data["lm_oe"] = filter_sequence(lm, oe, data["t_ms"]).astype(np.float32)
+    data["filters"] = np.array(f"lm_ma: {ma!r}; lm_lp: {lp!r}; lm_oe: {oe!r}")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     part = out_path.with_name(out_path.stem + ".part.npz")
     np.savez_compressed(part, **data)
@@ -79,7 +85,7 @@ def plot_examples(examples: list[dict], out: Path) -> None:
         ax.grid(alpha=0.3)
     axes[-1, 0].set_xlabel("time (s)")
     axes[0, 0].legend(loc="best", fontsize=8)
-    fig.suptitle(examples[0]["filters"].item(), fontsize=9)
+    fig.suptitle(examples[0]["filters"].item().split("; lm_oe")[0], fontsize=9)
     fig.tight_layout()
     fig.savefig(out, dpi=130)
     plt.close(fig)
@@ -92,6 +98,12 @@ def main(argv=None) -> int:
     lp = ap.add_mutually_exclusive_group()
     lp.add_argument("--lp-alpha", type=float, help="low-pass alpha (default: matched to the window)")
     lp.add_argument("--lp-cutoff", type=float, help="low-pass cutoff in Hz instead of alpha")
+    ap.add_argument("--oe-min-cutoff", type=float, default=ONE_EURO_PX["min_cutoff"],
+                    help="1-euro cutoff in Hz when the hand is still")
+    ap.add_argument("--oe-beta", type=float, default=ONE_EURO_PX["beta"],
+                    help="1-euro speed coefficient (per pixel)")
+    ap.add_argument("--oe-d-cutoff", type=float, default=ONE_EURO_PX["d_cutoff"],
+                    help="1-euro cutoff in Hz for the speed estimate")
     ap.add_argument("--results", type=Path, default=ROOT / "results")
     args = ap.parse_args(argv)
 
@@ -106,13 +118,14 @@ def main(argv=None) -> int:
         LowPass(lp_alpha)
         if args.lp_cutoff is not None:
             alpha_from_cutoff(args.lp_cutoff, 30.0)
+        oe = OneEuro(args.oe_min_cutoff, args.oe_beta, args.oe_d_cutoff)
     except ValueError as e:
         ap.error(str(e))
 
     examples: dict[str, dict] = {}
     for i, r in enumerate(index, 1):
         out = args.seq / "filtered" / f"{r['clip_id']}.npz"
-        d = filter_clip(args.seq / "raw" / f"{r['clip_id']}.npz", out, ma, lp_alpha, args.lp_cutoff)
+        d = filter_clip(args.seq / "raw" / f"{r['clip_id']}.npz", out, ma, lp_alpha, args.lp_cutoff, oe)
         if r["label"].startswith("throw") and r["label"] not in examples and float(r["found_rate"]) == 1:
             examples[r["label"]] = d
         if i % 100 == 0 or i == len(index):
