@@ -1,0 +1,17 @@
+points,curve,target_jitter_px,delay_ms_at_target,slow_jitter_px_at_target,nearest_setting,nearest_jitter_px,nearest_delay_ms
+wrist,moving average,0.2641,64.2,1.96,MovingAverage(window=5),0.2641,64.2
+wrist,low-pass,0.2641,65.8,1.838,LowPass(alpha=0.3333),0.2904,56.0
+wrist,one-euro beta=0,0.2641,63.2,1.819,"OneEuro(min_cutoff=2, beta=0, d_cutoff=1)",0.2612,63.9
+wrist,one-euro beta=0.003,0.2641,43.3,1.721,"OneEuro(min_cutoff=2, beta=0.003, d_cutoff=1)",0.2641,43.3
+wrist,one-euro beta=0.01,0.2641,28.5,1.777,"OneEuro(min_cutoff=2, beta=0.01, d_cutoff=1)",0.2705,28.1
+wrist,one-euro beta=0.03,0.2641,16.7,1.978,"OneEuro(min_cutoff=1.5, beta=0.03, d_cutoff=1)",0.2511,17.0
+wrist,one-euro beta=0.1,0.2641,7.8,2.357,"OneEuro(min_cutoff=0.7, beta=0.1, d_cutoff=1)",0.2577,7.9
+wrist,one-euro beta=0.3,0.2641,nan,nan,"OneEuro(min_cutoff=0.3, beta=0.3, d_cutoff=1)",0.3545,3.3
+all,moving average,0.2604,64.5,2.673,MovingAverage(window=5),0.2604,64.5
+all,low-pass,0.2604,66.9,2.52,LowPass(alpha=0.3333),0.2915,55.4
+all,one-euro beta=0,0.2604,63.8,2.491,"OneEuro(min_cutoff=2, beta=0, d_cutoff=1)",0.2622,63.0
+all,one-euro beta=0.003,0.2604,38.5,2.238,"OneEuro(min_cutoff=2, beta=0.003, d_cutoff=1)",0.2652,38.0
+all,one-euro beta=0.01,0.2604,23.8,2.376,"OneEuro(min_cutoff=2, beta=0.01, d_cutoff=1)",0.2718,23.3
+all,one-euro beta=0.03,0.2604,13.2,2.695,"OneEuro(min_cutoff=1.5, beta=0.03, d_cutoff=1)",0.253,13.3
+all,one-euro beta=0.1,0.2604,5.8,3.196,"OneEuro(min_cutoff=0.7, beta=0.1, d_cutoff=1)",0.2609,5.8
+all,one-euro beta=0.3,0.2604,nan,nan,"OneEuro(min_cutoff=0.3, beta=0.3, d_cutoff=1)",0.3574,2.2

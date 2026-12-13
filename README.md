@@ -170,6 +170,53 @@ Output: `results/` (`summary.csv`, `per_class.csv`, confusion matrices as PNG an
 and `data/predictions_task11-12.csv` (out-of-fold predictions, for the error analysis).
 Details and results: `docs/task11-12-classifiers.md`.
 
+## Landmark sequences and filters (task 13)
+
+Needs the IPN archives and annotations from `download_ipn_subset.py` (step 1b above).
+
+```bash
+python scripts/extract_sequences.py --videos 2   # quick test: 2 videos, 14 clips
+python scripts/extract_sequences.py              # all IPN throw_left / throw_right / no_gesture clips
+python scripts/filter_sequences.py               # moving average (5 frames) and low-pass (alpha 1/3)
+```
+
+Each IPN segment becomes one clip: every frame (plus 15 frames before and after) goes through a video-mode `HandDetector`, giving `data/sequences/raw/<clip_id>.npz` (landmarks in pixels per frame, NaN without a hand) and the index `data/sequences/clips.csv`. The videos are unpacked once to `data/ipn/videos/` (~4.8 GB).
+`filter_sequences.py` writes `data/sequences/filtered/<clip_id>.npz` (`lm`, `lm_ma`, `lm_lp`, and the 1€ output `lm_oe` from task 14), `results/task13_sequences_summary.csv` and `results/task13_wrist_example.png`.
+
+The filters (`src/filters.py`) are causal and work frame by frame, so the live demo can use them too:
+
+```python
+from src.filters import MovingAverage, LowPass, filter_sequence
+smooth = LowPass(alpha=1/3)
+y = smooth(hand.landmarks)                       # live, one frame at a time
+y_all = filter_sequence(z["lm"], MovingAverage(5))   # a whole clip; NaN frames reset the filter
+```
+
+Details (file format, filter formulas and their lag): `docs/task13-landmark-sequences.md`.
+
+## The 1€ filter, jitter and delay (task 14)
+
+Needs `data/sequences/` from task 13.
+
+```bash
+python scripts/jitter_delay_study.py --limit 150   # quick test on 150 clips (~15 s)
+python scripts/jitter_delay_study.py               # all clips, 67 filter settings (~2.5 min with 7 workers)
+python scripts/filter_sequences.py                 # rerun: adds lm_oe (1€ filter) to the filtered clips
+```
+
+`OneEuro` in `src/filters.py` is a low-pass whose cutoff grows with the speed (Casiez et al., 2012): smooth when the hand is still, quick when it moves. `src/filter_metrics.py` measures every filter on the IPN clips against zero-phase references (the clips have no ground truth): **jitter** = how far a landmark jumps from frame to frame while the hand is still, **slow-move jitter** = the same while it moves slowly, **delay** = how late it follows fast moves.
+Output: `results/task14_jitter_delay.csv`, `task14_same_jitter.csv`, `task14_jitter_delay.png`, `task14_example.png`.
+
+Chosen: `OneEuro(min_cutoff=1, beta=0.03)` (`ONE_EURO_PX`, for pixel coordinates). Against the 5-frame moving average at the wrist: 0.21 instead of 0.26 px/frame of jitter when still, about the same during slow moves, and 18 ms instead of 64 ms of delay on fast moves.
+
+```python
+from src.filters import ONE_EURO_PX, OneEuro
+smooth = OneEuro(**ONE_EURO_PX)              # beta is per pixel: for 0..1 coordinates use 0.03 * image width
+y = smooth(landmarks_px, t_ms)               # needs the frame time; smooth.reset() when the hand is lost
+```
+
+Details (formulas, how jitter and delay are measured, why this setting, limits): `docs/task14-jitter-delay.md`.
+
 ## Decision rule (task 15)
 
 `src/decision.py` turns per-frame predictions into music commands: a gesture fires only after 6 frames in a row
@@ -184,34 +231,10 @@ to_commands([Prediction("palm", 0.9)] * 8)   # -> [(5, "play_pause")]
 Research behind the values (confidence sources, thresholds, idle hands): `python scripts/confidence_study.py`,
 details in `docs/task15-decision-rule.md`.
 
-## Landmark sequences and filters (task 13)
-
-Needs the IPN archives and annotations from `download_ipn_subset.py` (step 1b above).
-
-```bash
-python scripts/extract_sequences.py --videos 2   # quick test: 2 videos, 14 clips
-python scripts/extract_sequences.py              # all IPN throw_left / throw_right / no_gesture clips
-python scripts/filter_sequences.py               # moving average (5 frames) and low-pass (alpha 1/3)
-```
-
-Each IPN segment becomes one clip: every frame (plus 15 frames before and after) goes through a video-mode `HandDetector`, giving `data/sequences/raw/<clip_id>.npz` (landmarks in pixels per frame, NaN without a hand) and the index `data/sequences/clips.csv`. The videos are unpacked once to `data/ipn/videos/` (~4.8 GB).
-`filter_sequences.py` writes `data/sequences/filtered/<clip_id>.npz` (`lm`, `lm_ma`, `lm_lp`), `results/task13_sequences_summary.csv` and `results/task13_wrist_example.png`.
-
-The filters (`src/filters.py`) are causal and work frame by frame, so the live demo can use them too:
-
-```python
-from src.filters import MovingAverage, LowPass, filter_sequence
-smooth = LowPass(alpha=1/3)
-y = smooth(hand.landmarks)                       # live, one frame at a time
-y_all = filter_sequence(z["lm"], MovingAverage(5))   # a whole clip; NaN frames reset the filter
-```
-
-Details (file format, filter formulas and their lag): `docs/task13-landmark-sequences.md`.
-
 ## Project layout
 
-- `src/` - reusable code (`landmarks.py`: `HandDetector`, `normalize.py`: landmark normalization, `features.py`: distance features, `joint_angles.py`: joint angles, `classify.py`: classifier experiments, `decision.py`: decision rule, `filters.py`: moving average and low-pass filters)
-- `scripts/` - runnable scripts (`webcam_demo.py`, data download, `extract_landmarks.py`, `normalize_landmarks.py`, `make_distance_features.py`, `live_norm_check.py`, `train_classifiers.py`, `confidence_study.py`, `extract_sequences.py`, `filter_sequences.py`)
+- `src/` - reusable code (`landmarks.py`: `HandDetector`, `normalize.py`: landmark normalization, `features.py`: distance features, `joint_angles.py`: joint angles, `classify.py`: classifier experiments, `decision.py`: decision rule, `filters.py`: moving average, low-pass and 1€ filters, `filter_metrics.py`: jitter and delay)
+- `scripts/` - runnable scripts (`webcam_demo.py`, data download, `extract_landmarks.py`, `normalize_landmarks.py`, `make_distance_features.py`, `live_norm_check.py`, `train_classifiers.py`, `confidence_study.py`, `extract_sequences.py`, `filter_sequences.py`, `jitter_delay_study.py`)
 - `results/` - result tables and figures (committed, small)
 - `models/` - MediaPipe model file `hand_landmarker.task` (committed)
 - `tests/` - pytest tests
