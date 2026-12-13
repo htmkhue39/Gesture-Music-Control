@@ -1,0 +1,4 @@
+label,clips,videos,people,frames,segment_frames,median_segment_frames,hand_found,clips_found_90pct
+no_gesture,1305,200,50,238647,204786,103.0,0.4711,0.3119
+throw_left,200,200,50,19398,13465,60.5,0.9482,0.88
+throw_right,200,200,50,19061,13106,58.0,0.938,0.855

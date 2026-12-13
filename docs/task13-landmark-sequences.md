@@ -60,7 +60,8 @@ Choices:
 | `clip_id`, `video`, `label`, `user_id`, `split`, `start`, `end`, `fps`, `img_w`, `img_h` | () | clip information |
 
 `data/sequences/filtered/<clip_id>.npz`: the same clip information and per-frame keys, `lm`
-(raw), `lm_ma` (moving average), `lm_lp` (low-pass) and `filters` (the settings used).
+(raw), `lm_ma` (moving average), `lm_lp` (low-pass), `lm_oe` (1€ filter, added in task 14) and
+`filters` (the settings used).
 
 ```python
 import numpy as np
@@ -97,9 +98,7 @@ throw_right clip, raw and filtered: both filtered lines follow the movement abou
 
 ## 4. Notes for the next tasks
 
-- **Task 14** (1€ filter, jitter and delay): give the 1€ filter the same interface
-  (`f(x, t_ms)`, `f.reset()`; it needs `t_ms`) and add it to `FILTERS` in `src/filters.py`.
-  Jitter can be measured where the hand is still; the delay on the throws.
+- **Task 14** (1€ filter, jitter and delay): done, see `docs/task14-jitter-delay.md`.
 - **Task 18** (swipes): in an unmirrored camera the person's right is the left of the image, so
   a throw_right moves the wrist to smaller x. In the 2-video test one throw_left segment also
   moved the wrist to smaller x for most of the segment (the arm swings back first), so check the
