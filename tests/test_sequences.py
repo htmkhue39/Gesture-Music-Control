@@ -97,7 +97,8 @@ def test_index_and_filtered_clip(tmp_path):
     d = fs.filter_clip(tmp_path / "raw" / f"{clip.clip_id}.npz", tmp_path / "filtered" / "x.npz",
                        MovingAverage(3), lp_alpha=0.5, lp_cutoff=None)
     z = np.load(tmp_path / "filtered" / "x.npz")
-    assert z["lm_ma"].shape == z["lm_lp"].shape == z["lm"].shape == (10, 21, 3)
+    assert z["lm_ma"].shape == z["lm_lp"].shape == z["lm_oe"].shape == z["lm"].shape == (10, 21, 3)
+    assert "OneEuro" in str(z["filters"])
     assert "MovingAverage(window=3)" in z["filters"].item() and "alpha=0.5" in z["filters"].item()
     # a still hand stays (almost) where it is: only MediaPipe's jitter of a few pixels is smoothed
     assert np.abs(z["lm_ma"][..., :2] - z["lm"][..., :2]).mean() < 2
