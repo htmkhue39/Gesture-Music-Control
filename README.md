@@ -150,8 +150,9 @@ src/        reusable code
   normalize.py      landmark normalization
   features.py       fingertip distances        joint_angles.py   joint angles
   classify.py       classifier experiments     gesture_model.py  the live gesture model
-  decision.py       decision rule, pick_hand   filters.py        moving average, low-pass
-  media_keys.py     media key presses          live_view.py      the demo screen
+  decision.py       decision rule, pick_hand   filters.py        moving average, low-pass, 1€
+  media_keys.py     media key presses          filter_metrics.py jitter and delay
+  live_view.py      the demo screen
 scripts/    runnable scripts (gesture_control.py is the app; the rest build data and models)
 models/     hand_landmarker.task (MediaPipe) and gesture_svm.joblib (our SVM)
 results/    result tables and figures
@@ -250,11 +251,33 @@ Details: [docs/task11-12-classifiers.md](docs/task11-12-classifiers.md).
 ```bash
 python scripts/extract_sequences.py --videos 2   # quick test
 python scripts/extract_sequences.py              # all IPN clips -> data/sequences/raw/
-python scripts/filter_sequences.py               # moving average and low-pass -> data/sequences/filtered/
+python scripts/filter_sequences.py               # moving average, low-pass, 1€ -> data/sequences/filtered/
 ```
 
 The filters (`src/filters.py`) are causal and work frame by frame, so they can run live.
 Details: [docs/task13-landmark-sequences.md](docs/task13-landmark-sequences.md).
+
+### The 1€ filter, jitter and delay (task 14)
+
+```bash
+python scripts/jitter_delay_study.py --limit 150   # quick test on 150 clips (~15 s)
+python scripts/jitter_delay_study.py               # all clips, 67 filter settings (~2.5 min)
+```
+
+`OneEuro` (`src/filters.py`) is a low-pass whose cutoff grows with the speed (Casiez et al.,
+2012): smooth when the hand is still, quick when it moves. `src/filter_metrics.py` measures
+**jitter** (how far a landmark jumps per frame while the hand is still) and **delay** (how late
+it follows fast moves) on the IPN clips. Chosen: `OneEuro(**ONE_EURO_PX)` (min_cutoff 1 Hz,
+beta 0.03 per pixel). Against the 5-frame moving average at the wrist: 0.21 instead of
+0.26 px/frame of jitter, and 18 ms instead of 64 ms of delay.
+
+```python
+from src.filters import ONE_EURO_PX, OneEuro
+smooth = OneEuro(**ONE_EURO_PX)    # beta is per pixel: for 0..1 coordinates use 0.03 * image width
+y = smooth(landmarks_px, t_ms)     # needs the frame time; smooth.reset() when the hand is lost
+```
+
+Details: [docs/task14-jitter-delay.md](docs/task14-jitter-delay.md).
 
 ### Decision rule (task 15)
 
