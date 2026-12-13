@@ -42,8 +42,9 @@ python scripts/gesture_control.py --log recordings/session1.csv   # also log eve
 | `--min-frames` | 6 | Frames in a row before a command (task 15) |
 | `--log CSV` | none | One row per frame: `frame,time_ms,label,confidence,command` |
 
-The window shows the chosen hand, the label and confidence, how many frames have counted
-towards a command, the last command (for 1 s), FPS and the time per frame. `q` or Esc quits;
+The window shows the camera with the chosen hand and a side panel with the probability of
+every class, the state of the decision rule and the last command (task 19,
+`docs/task19-live-demo-screen.md`). `q` or Esc quits;
 the latency summary (median and 95th percentile of detection, classification and the whole
 frame) is printed at exit.
 

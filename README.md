@@ -94,8 +94,12 @@ once, then activate again.
    python scripts/gesture_control.py
    ```
 
-The window shows your hand, the recognized gesture and its confidence, the last command, and
-the FPS. Press `q` or `Esc` to quit; a latency summary is printed at exit.
+![Live demo screen](results/task19_screen.png)
+
+The window shows the camera with your hand (green: the hand being classified), and a panel
+with what the program thinks: the probability of each gesture in this frame (the red line is
+the confidence threshold), how long the gesture has been held, and the last command sent.
+Press `q` or `Esc` to quit; a latency summary is printed at exit.
 
 Tips: hold the gesture still for a moment (6 frames, about a quarter of a second), with the
 palm side facing the camera. If both hands are in view, the higher one is used. To send the
@@ -147,7 +151,7 @@ src/        reusable code
   features.py       fingertip distances        joint_angles.py   joint angles
   classify.py       classifier experiments     gesture_model.py  the live gesture model
   decision.py       decision rule, pick_hand   filters.py        moving average, low-pass
-  media_keys.py     media key presses
+  media_keys.py     media key presses          live_view.py      the demo screen
 scripts/    runnable scripts (gesture_control.py is the app; the rest build data and models)
 models/     hand_landmarker.task (MediaPipe) and gesture_svm.joblib (our SVM)
 results/    result tables and figures
@@ -268,4 +272,5 @@ All values are settings (`RuleSettings`). The research behind them:
 python scripts/train_final_model.py   # retrain models/gesture_svm.joblib on all HaGRID hands (~5 s)
 ```
 
-Details: [docs/task16-live-control.md](docs/task16-live-control.md).
+Details: [docs/task16-live-control.md](docs/task16-live-control.md). The screen (side panel
+with the raw prediction and the decision rule): [docs/task19-live-demo-screen.md](docs/task19-live-demo-screen.md).
