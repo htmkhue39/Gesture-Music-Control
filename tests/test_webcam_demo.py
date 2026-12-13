@@ -46,3 +46,8 @@ def test_mirror_hands_flips_x_keeps_label():
     np.testing.assert_allclose(m.landmarks[:, 1:], h.landmarks[:, 1:])
     assert m.handedness == "Right" and m.score == h.score
     np.testing.assert_array_equal(h.landmarks[:, 0], np.linspace(.2, .8, 21).astype(np.float32))  # input untouched
+
+def test_draw_hands_uses_the_given_colour():
+    f = np.zeros((480, 640, 3), np.uint8)
+    wd.draw_hands(f, [_hand()], colour=(255, 0, 0))
+    assert (f[:, :, 0] == 255).any() and not (f == (0, 255, 0)).all(axis=2).any()

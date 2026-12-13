@@ -35,12 +35,13 @@ def open_camera(index: int = 0) -> cv2.VideoCapture:
     return cap
 
 
-def draw_hands(frame_bgr: np.ndarray, hands: list[Hand]) -> None:
+def draw_hands(frame_bgr: np.ndarray, hands: list[Hand], colour=GREEN) -> None:
+    """Draw each hand's skeleton (lines in `colour`, BGR) and its handedness and score."""
     h, w = frame_bgr.shape[:2]
     for hand in hands:
         pts = [(int(x * w), int(y * h)) for x, y, _ in hand.landmarks]
         for c in HandLandmarksConnections.HAND_CONNECTIONS:
-            cv2.line(frame_bgr, pts[c.start], pts[c.end], GREEN, 2)
+            cv2.line(frame_bgr, pts[c.start], pts[c.end], colour, 2)
         for p in pts:
             cv2.circle(frame_bgr, p, 4, RED, -1)
         wx, wy = pts[0]
