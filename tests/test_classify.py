@@ -124,7 +124,7 @@ def test_load_dataset_refuses_misaligned_tables(tmp_path):
         cl.load_dataset(norm, dist)
 
 
-@pytest.mark.parametrize("model", cl.TASK11_MODELS + cl.TASK12_MODELS)
+@pytest.mark.parametrize("model", cl.TASK11_MODELS + cl.TASK12_MODELS + cl.TASK17_MODELS)
 def test_every_model_learns_separable_classes_without_sharing_people(model):
     rng = np.random.default_rng(0)
     y = np.repeat(np.array(cl.CLASSES), 25)

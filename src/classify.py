@@ -8,10 +8,11 @@ from pathlib import Path
 
 import numpy as np
 from sklearn.base import clone
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_recall_fscore_support
 from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold
 from sklearn.naive_bayes import GaussianNB
+from sklearn.neural_network import MLPClassifier
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
@@ -34,6 +35,7 @@ FEATURE_SETS = {
 }
 TASK11_MODELS = ["knn", "naive_bayes", "decision_tree"]
 TASK12_MODELS = ["random_forest", "svm_linear", "svm_rbf"]
+TASK17_MODELS = ["gradient_boosting", "mlp"]
 
 
 def model_grid(name: str, seed: int = 0):
@@ -54,6 +56,13 @@ def model_grid(name: str, seed: int = 0):
     if name == "svm_rbf":
         return SVC(kernel="rbf", cache_size=1000), {"clf__C": [1, 10, 100],
                                                      "clf__gamma": ["scale", 0.01, 0.1]}
+    if name == "gradient_boosting":
+        return HistGradientBoostingClassifier(max_iter=300, early_stopping=False, random_state=seed), \
+            {"clf__learning_rate": [0.05, 0.1], "clf__max_leaf_nodes": [15, 31]}
+    if name == "mlp":
+        return MLPClassifier(max_iter=300, early_stopping=False,
+                             random_state=seed), \
+            {"clf__hidden_layer_sizes": [(64,), (128, 64)], "clf__alpha": [1e-4, 1e-2]}
     raise ValueError(f"unknown model {name}")
 
 

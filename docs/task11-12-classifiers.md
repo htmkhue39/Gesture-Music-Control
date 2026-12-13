@@ -73,6 +73,8 @@ z is left out of the coordinate sets, as in tasks 9 and 10. All features are sta
 | Linear SVM | 0.957 ± 0.003 | 0.944 ± 0.002 | 0.951 ± 0.004 | 0.949 ± 0.002 |
 | **RBF SVM** | **0.961 ± 0.002** | 0.955 ± 0.002 | **0.961 ± 0.001** | 0.959 ± 0.001 |
 
+Task 17 adds gradient boosting and a small neural network to the same tables (`docs/task17-extra-classifiers.md`); neither beats the RBF SVM.
+
 Macro F1, macro precision and recall, chosen hyperparameters and timings: `results/summary.csv`. Figure: `results/accuracy_grid.png`.
 
 ### 3.2 Per class (RBF SVM, `ux`)
