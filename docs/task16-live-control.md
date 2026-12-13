@@ -52,6 +52,10 @@ Tips for the demo:
 - **macOS:** the first time, allow your terminal (or IDE) in System Settings > Privacy &
   Security > Accessibility, then restart it. Without it, keys are silently not pressed; the
   program prints this hint at start-up and when a key press fails.
+- **No camera frames:** the program waits 2 s for a frame, then stops with a hint. Allow your
+  terminal (or IDE) in System Settings > Privacy & Security > Camera, close other apps that
+  use the camera, or try `--camera 1` (an iPhone nearby can take camera 0 as Continuity
+  Camera).
 - Keep **one** music player open. With YouTube Music and Spotify both open, the system sends
   the key to the one that played last; on macOS, play/pause can open Apple Music if no other
   player is active.
