@@ -56,6 +56,9 @@ Tips for the demo:
   terminal (or IDE) in System Settings > Privacy & Security > Camera, close other apps that
   use the camera, or try `--camera 1` (an iPhone nearby can take camera 0 as Continuity
   Camera).
+- **YouTube Music:** open https://music.youtube.com in Chrome, Edge or Safari, start a song,
+  then run the program. Check with `--dry-run` first that the gestures are recognized, then
+  run without it. Tested live on macOS with YouTube Music in a browser.
 - Keep **one** music player open. With YouTube Music and Spotify both open, the system sends
   the key to the one that played last; on macOS, play/pause can open Apple Music if no other
   player is active.
