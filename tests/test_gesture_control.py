@@ -74,3 +74,27 @@ def test_frame_log_writes_rows(tmp_path):
     assert lines == ["frame,time_ms,label,confidence,command",
                      "0,12,like,0.9,volume_up",
                      "1,45,,0.0,"]
+
+
+class FakeCamera:
+    """Returns the given read results in order, then keeps failing."""
+
+    def __init__(self, results):
+        self.results = list(results)
+        self.reads = 0
+
+    def read(self):
+        self.reads += 1
+        if self.results and self.results.pop(0):
+            return True, np.zeros((4, 4, 3), np.uint8)
+        return False, None
+
+
+def test_read_frame_waits_through_failed_reads():
+    camera = FakeCamera([False, False, True])
+    frame = gc.read_frame(camera, timeout_s=1.0)
+    assert frame is not None and camera.reads == 3
+
+
+def test_read_frame_gives_up_after_timeout():
+    assert gc.read_frame(FakeCamera([]), timeout_s=0.05) is None

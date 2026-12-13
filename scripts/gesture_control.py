@@ -35,6 +35,21 @@ GREEN = (0, 255, 0)
 YELLOW = (0, 255, 255)
 NO_HAND = Prediction(None, 0.0)
 COMMAND_SHOWN_SECONDS = 1.0
+# A Mac camera sometimes fails a few reads (often right after opening): wait this long
+# for a good frame before giving up.
+CAMERA_TIMEOUT_SECONDS = 2.0
+
+
+def read_frame(cap, timeout_s: float = CAMERA_TIMEOUT_SECONDS) -> np.ndarray | None:
+    """The next camera frame, retrying failed reads for up to timeout_s; None if none came."""
+    deadline = time.monotonic() + timeout_s
+    while True:
+        ok, frame = cap.read()
+        if ok:
+            return frame
+        if time.monotonic() > deadline:
+            return None
+        time.sleep(0.01)
 
 
 def classify_frame(hands: list[Hand], width: int, height: int,
@@ -171,9 +186,12 @@ def main(argv: list[str] | None = None) -> int:
         with log_context as log, HandDetector(video=True, num_hands=2) as detector:
             frame_index = 0
             while True:
-                ok, frame = cap.read()
-                if not ok:
-                    print("Camera stopped sending frames.")
+                frame = read_frame(cap)
+                if frame is None:
+                    print(f"Camera {args.camera} sent no frames for {CAMERA_TIMEOUT_SECONDS:.0f} s. "
+                          "Check that your terminal/IDE may use the camera (System Settings > "
+                          "Privacy & Security > Camera), that no other app is using it, "
+                          "or try another camera with --camera 1.")
                     break
                 start = time.perf_counter()
                 height, width = frame.shape[:2]
