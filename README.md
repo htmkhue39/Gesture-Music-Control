@@ -1,42 +1,56 @@
 # Gesture-Music-Control
 
-A project that controls music with hand gestures seen by a webcam. This repo contains the shared setup: a pinned Python environment, a reusable hand-landmark detector (`src/landmarks.py`, built on the MediaPipe Tasks API), a webcam demo and tests.
+Control your music with hand gestures in front of a webcam. Show an open palm and the song
+pauses; show a thumbs-up and the volume goes up. No extra hardware: a laptop webcam is enough.
+
+The program presses the keyboard's **media keys**, so it works with any player that listens to
+them: YouTube Music in a browser, Spotify, Apple Music, Windows media apps.
+
+| Gesture | | Command |
+| --- | --- | --- |
+| palm (open hand) | ✋ | play / pause |
+| like (thumb up) | 👍 | volume up (repeats while held) |
+| dislike (thumb down) | 👎 | volume down (repeats while held) |
+| peace | ✌️ | next track |
+| call (thumb and little finger out) | 🤙 | previous track |
+| any other hand, or no hand | | nothing |
+
+## How it works
+
+```
+webcam frame
+  -> MediaPipe Hand Landmarker: 21 points per hand (up to 2 hands)
+  -> pick the hand that is raised highest (the other one is usually resting)
+  -> normalize: wrist at (0, 0), left hand mirrored, scaled by palm size
+  -> RBF SVM: gesture label + confidence
+  -> decision rule: same gesture, confident, for 6 frames in a row -> one command
+  -> media key
+```
+
+- **Hand landmarks** come from MediaPipe (`src/landmarks.py`). Working on 21 points instead of
+  raw pixels makes the classifier small and fast, and independent of background and lighting.
+- **Normalization** (`src/normalize.py`) removes where the hand is in the frame, how big it is
+  and whether it is a left or right hand.
+- **The classifier** (`src/gesture_model.py`) is an RBF SVM trained on about 10,000 hands from
+  the HaGRIDv2 dataset. It is right 96 % of the time on people it has never seen, and takes
+  under 1 ms per hand. We compared six models and four feature sets to choose it (tasks 11–12).
+- **The decision rule** (`src/decision.py`) stops flickering predictions from becoming
+  commands: a gesture must be held for 6 frames with confidence ≥ 0.75, fires once per hold,
+  and must be released before it fires again.
+
+The trained model is committed (`models/gesture_svm.joblib`), so you can run the demo without
+downloading any dataset.
 
 ## Requirements
 
-- We use Python 3.12 (the environment is built and tested on it)
-- Windows x64, or a Mac with Apple Silicon on macOS 15 or newer (mediapipe 1.2.3 has no Intel-Mac wheel, and the opencv-contrib 5.1.0.95 arm64 wheels need macOS 15+)
+- Python 3.12
+- Windows x64, or a Mac with Apple Silicon on macOS 15 or newer (mediapipe 1.2.3 has no
+  Intel-Mac wheel, and the opencv-contrib 5.1.0.95 arm64 wheels need macOS 15+)
 - A webcam
-- git
 
-## Setup on Windows (PowerShell)
+## Setup
 
-1. Install Python 3.12 from https://www.python.org/downloads/ and tick **"Add python.exe to PATH"** in the installer.
-2. Clone and create a virtual environment:
-
-```powershell
-git clone https://github.com/htmkhue39/Gesture-Music-Control.git
-cd Gesture-Music-Control
-py -3.12 -m venv .venv
-.venv\Scripts\Activate.ps1
-```
-
-If PowerShell blocks the activate script, run this once, then activate again:
-
-```powershell
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-```
-
-3. Install the dependencies and run the tests:
-
-```powershell
-pip install -r requirements.txt
-pytest
-```
-
-All tests should pass.
-
-## Setup on macOS
+**macOS**
 
 ```bash
 git clone https://github.com/htmkhue39/Gesture-Music-Control.git
@@ -44,43 +58,111 @@ cd Gesture-Music-Control
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+pytest                      # all tests should pass
+```
+
+**Windows (PowerShell)**: install Python 3.12 from https://www.python.org/downloads/ and tick
+**"Add python.exe to PATH"**, then:
+
+```powershell
+git clone https://github.com/htmkhue39/Gesture-Music-Control.git
+cd Gesture-Music-Control
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
 pytest
 ```
 
-All tests should pass.
+If PowerShell blocks the activate script, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+once, then activate again.
 
-## Run the demo
+## Usage
 
-With the virtual environment activated:
+1. Open your music player and start a song, for example https://music.youtube.com in Chrome,
+   Edge or Safari. Keep **only one** player open: the media keys go to the player that played
+   last.
+2. Check that the camera and the model work, without pressing any key:
 
-```bash
-python scripts/webcam_demo.py
-python scripts/webcam_demo.py --camera 1 --hands 2
-```
+   ```bash
+   python scripts/gesture_control.py --dry-run
+   ```
 
-`--camera N` picks the camera (default 0), `--hands N` the maximum number of hands (default 1). Press `q` or `Esc` (or close the window) to quit.
+   Show a gesture: the terminal prints `-> play_pause`, `-> next`, ...
+3. Control the player for real:
 
-## Check your setup (teammates)
+   ```bash
+   python scripts/gesture_control.py
+   ```
 
-Post in the group chat: a screenshot of the demo showing **your hand only (no face)**, and the output of `pytest`.
+The window shows your hand, the recognized gesture and its confidence, the last command, and
+the FPS. Press `q` or `Esc` to quit; a latency summary is printed at exit.
+
+Tips: hold the gesture still for a moment (6 frames, about a quarter of a second), with the
+palm side facing the camera. If both hands are in view, the higher one is used. To send the
+same command twice, lower or relax your hand in between.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--dry-run` | off | Print the commands instead of pressing keys |
+| `--camera N` | 0 | Camera index |
+| `--threshold` | 0.75 | Minimum confidence for a frame to count |
+| `--min-frames` | 6 | Frames in a row before a command fires |
+| `--log CSV` | none | Save one row per frame (label, confidence, command) |
+
+More options, latency numbers and known limits: [docs/task16-live-control.md](docs/task16-live-control.md).
+
+**First run on macOS:** allow your terminal (or VS Code) in System Settings > Privacy &
+Security > **Accessibility** (to press keys) and > **Camera**, then restart it. Without the
+Accessibility permission the keys are silently not pressed.
+
+**Good to know:** the volume gestures change the computer's volume, not the slider inside the
+player. On macOS, play/pause can open Apple Music if no other player is active.
 
 ## Troubleshooting
 
-- **Wrong or black camera:** try `python scripts/webcam_demo.py --camera 1`.
+- **Wrong or black camera:** try `--camera 1`. On a Mac, a nearby iPhone can take camera 0 as
+  Continuity Camera.
 - **Camera busy:** close Teams, Zoom and anything else using the webcam.
-- **Windows, camera blocked or "Camera stopped sending frames":** enable Settings > Privacy & security > Camera > Let desktop apps access your camera.
-- **macOS, "not authorized to capture video":** Terminal or VS Code has no camera permission. Open System Settings -> Privacy & Security -> Camera, enable the app, then restart it.
-- **Windows, `py -3.12` not found:** install Python 3.12 (see Setup).
+- **Windows, camera blocked or "Camera stopped sending frames":** enable Settings > Privacy &
+  security > Camera > Let desktop apps access your camera.
+- **macOS, "not authorized to capture video":** give the terminal camera permission (see above).
+- **Gestures are recognized but the player does not react:** check the Accessibility
+  permission (macOS) and that only one music player is open.
+- **Too many or too few commands:** raise `--threshold` (e.g. 0.8) or `--min-frames` (e.g. 8)
+  to make it stricter, lower them to make it react faster.
 - **Never run `pip install opencv-python`.** It breaks `cv2`. If it was installed:
   ```bash
   pip uninstall -y opencv-python opencv-contrib-python
   pip install -r requirements.txt
   ```
-- **`AttributeError: module 'mediapipe' has no attribute 'solutions'` (or a `ModuleNotFoundError` about `mediapipe.solutions`):** that is old tutorial code. This mediapipe version has no `mp.solutions`; use `src/landmarks.py`.
+- **`module 'mediapipe' has no attribute 'solutions'`:** that is old tutorial code. This
+  mediapipe version has no `mp.solutions`; use `src/landmarks.py`.
 
-## Using the landmarks in your own code
+## Project layout
 
-Run from the repo root (the image path is relative to it):
+```
+src/        reusable code
+  landmarks.py      HandDetector (MediaPipe Tasks API)
+  normalize.py      landmark normalization
+  features.py       fingertip distances        joint_angles.py   joint angles
+  classify.py       classifier experiments     gesture_model.py  the live gesture model
+  decision.py       decision rule, pick_hand   filters.py        moving average, low-pass, 1€
+  media_keys.py     media key presses          filter_metrics.py jitter and delay
+scripts/    runnable scripts (gesture_control.py is the app; the rest build data and models)
+models/     hand_landmarker.task (MediaPipe) and gesture_svm.joblib (our SVM)
+results/    result tables and figures
+docs/       one document per task: method, sources, results
+tests/      pytest tests
+data/       datasets and extracted landmarks (not in git; made by the scripts below)
+```
+
+## Development
+
+Everything below is only needed to rebuild the data or the model, or to reuse the code.
+
+### Hand landmarks in your own code
+
+Run from the repo root:
 
 ```python
 import cv2
@@ -92,151 +174,120 @@ with HandDetector(num_hands=1) as detector:
         print(hand.handedness, hand.score, hand.landmarks.shape)  # (21, 3)
 ```
 
-For video, use `HandDetector(video=True)` and pass `timestamp_ms` to `detect`. `hand.landmarks` are normalized image coordinates, `hand.world` are metres. Pass images as they are (not mirrored): `hand.handedness` is then the person's real hand. Flipping an image before `detect` swaps Left/Right. The demo mirrors only what it shows on screen.
+For video, use `HandDetector(video=True)` and pass `timestamp_ms` to `detect`. `hand.landmarks`
+are normalized image coordinates, `hand.world` are metres. Pass images as they are (not
+mirrored): `hand.handedness` is then the person's real hand. A simple landmark viewer:
+`python scripts/webcam_demo.py [--camera N] [--hands N]`.
 
-## Data: HaGRIDv2 subset and landmarks (tasks 5 and 6)
+### Data: HaGRIDv2 and IPN Hand subsets (tasks 5 and 6)
 
-Gestures (task 4): palm = play/pause, like = volume up, dislike = volume down, peace = next, call = previous, plus no_gesture.
 Everything goes into `data/`, which git ignores.
 
 ```bash
-# 1. Download a subset: only the chosen images are fetched from the remote zips (not 205 GB).
+# 1. HaGRIDv2: only the chosen images are fetched from the remote zips (not 205 GB).
 python scripts/download_hagrid_subset.py --per-class 50      # quick test first
 python scripts/download_hagrid_subset.py                     # 1500 per class (~8-11 GB of traffic)
-python scripts/download_hagrid_subset.py --classes palm like dislike peace call no_gesture stop rock ok   # with backups
-# -> data/hagrid/images/<class>/*.jpg, data/hagrid/manifest.csv, data/hagrid/download_summary.csv
-# no_gesture also gets the idle second hand from gesture images (source=idle_hand), 300 per class.
+# -> data/hagrid/images/<class>/*.jpg, data/hagrid/manifest.csv
+# no_gesture also gets the idle second hand from gesture images (source=idle_hand).
 
-# 1b. IPN Hand video frames: Throw left (G05) -> throw_left, Throw right (G06) -> throw_right,
-#     non-gesture (D0X) -> no_gesture. Downloads the 5 video archives (4.6 GB) from the official
-#     Google Drive with gdown (pip install gdown), then saves only the frames of those segments.
+# 1b. IPN Hand video frames: Throw left (G05), Throw right (G06), non-gesture (D0X).
+#     Needs gdown (pip install gdown); downloads 4.6 GB of video archives.
 python scripts/download_ipn_subset.py --videos 2             # quick test first
-python scripts/download_ipn_subset.py                        # all 200 videos (every 3rd D0X frame)
-# -> data/ipn/images/<label>/<video>_<frame>.jpg, data/ipn/manifest.csv, data/ipn/download_summary.csv
-#    person = first two parts of the video name (e.g. 1CM1_1): 50 people x 4 videos.
+python scripts/download_ipn_subset.py                        # all 200 videos
+# -> data/ipn/images/<label>/<video>_<frame>.jpg, data/ipn/manifest.csv
 
-# 2. Landmarks: one CSV row per hand sample (label, source, user_id, split, 21 landmarks in pixels + world landmarks).
-#    Reads data/hagrid/manifest.csv and data/ipn/manifest.csv (whichever exist).
+# 2. Landmarks: one CSV row per hand (label, source, user_id, split, 21 landmarks in pixels + world).
 python scripts/extract_landmarks.py --limit 50               # quick test first
-python scripts/extract_landmarks.py                          # all samples
-# -> data/landmarks_raw.csv and data/landmarks_raw_summary.csv
-#    (hand-found rate per class, and hagrid_diff = how close our landmarks are to HaGRID's own)
+python scripts/extract_landmarks.py
+# -> data/landmarks_raw.csv, data/landmarks_raw_summary.csv
 ```
 
-IPN Hand is CC BY 4.0 (cite Benitez-Garcia et al., ICPR 2020). HaGRIDv2 is CC BY-SA 4.0-like (cite Nuzhdin et al., 2024).
+The download scripts can be stopped with Ctrl+C and restarted; finished images are skipped.
+If the server refuses partial downloads, download `<class>.zip` with a browser and add
+`--local-zip-dir <folder>`.
 
-Both scripts can be stopped with Ctrl+C and restarted; finished images are skipped.
-If the server refuses partial downloads, download `<class>.zip` with a browser and add `--local-zip-dir <folder>`.
+IPN Hand is CC BY 4.0 (cite Benitez-Garcia et al., ICPR 2020). HaGRIDv2 is CC BY-SA 4.0-like
+(cite Nuzhdin et al., 2024).
 
-## Normalization (task 9)
+### Normalization (task 9)
 
 ```bash
 python scripts/normalize_landmarks.py          # data/landmarks_raw.csv -> data/landmarks_norm.csv
+python scripts/live_norm_check.py              # see the normalized hand live
 ```
 
-Each detected hand (`src/normalize.py`): wrist moved to (0, 0), left hands mirrored to look like right hands,
-scaled by the palm size (wrist to middle-finger MCP). Two coordinate sets are written:
-`ux0, uy0, uz0, ..., uz20` (not rotated: the direction of the hand is kept) and
-`nx0, ny0, nz0, ..., nz20` (also rotated so the middle MCP sits at (0, -1); the direction is then only in `angle`).
-Other columns: the meta columns, `palm_size`, `angle` (radians, 0 = fingers up, plus `angle_sin`, `angle_cos`).
-Rows without a hand are dropped. In code: `normalize_hand(landmarks, handedness, rotate=...)` for one hand,
-`normalize_batch` for many. Details and sources: `docs/task9-normalization.md`.
-Live check with the webcam: `python scripts/live_norm_check.py`.
+Wrist moved to (0, 0), left hands mirrored, scaled by the palm size (wrist to middle-finger
+MCP). Two coordinate sets: `ux*, uy*, uz*` (not rotated) and `nx*, ny*, nz*` (rotated so the
+hand points up; the direction is kept in `angle`). Details: [docs/task9-normalization.md](docs/task9-normalization.md).
 
-## Fingertip-distance features (task 10)
+### Features (task 10)
 
 ```bash
 python scripts/make_distance_features.py       # data/landmarks_norm.csv -> data/features_dist.csv
 ```
 
-20 distances per hand in palm-size units (`src/features.py`): 10 fingertip pairs (`tt_*`), 5 fingertip to wrist (`tw_*`),
-5 fingertip to the base of the finger (`tb_*`). The table also carries `palm_size`, `angle_sin`, `angle_cos`:
-distances cannot see the direction of the hand (thumb up vs down), so use them together with the angle.
-Details and first results: `docs/task10-distance-features.md`.
+20 fingertip distances in palm-size units (`src/features.py`), plus 15 bend and 4 spread joint
+angles (`src/joint_angles.py`). Details: [docs/task10-distance-features.md](docs/task10-distance-features.md).
 
-## Classifiers (tasks 11 and 12)
+### Classifiers (tasks 11 and 12)
 
 ```bash
-python scripts/train_classifiers.py --limit 1500      # quick test on a random 1500 hands (~2 min)
-python scripts/train_classifiers.py                   # all HaGRID hands, 6 models x 4 feature sets (~30 min)
-python scripts/train_classifiers.py --models knn svm_rbf --features ux geom
+python scripts/train_classifiers.py --limit 1500      # quick test (~2 min)
+python scripts/train_classifiers.py                   # 6 models x 4 feature sets (~30 min)
 ```
 
-Joint angles (`src/joint_angles.py`): 15 bend angles (3 joints per finger) and 4 spread angles between neighbouring fingers, in 3-D.
-Models (`src/classify.py`): k-NN, Naive Bayes, decision tree (task 11), random forest, linear SVM, RBF SVM (task 12),
-each tuned with an inner grid search and scored with 5-fold cross-validation split by person.
-Feature sets: `ux`, `nx`, `nx_angle` (normalized coordinates) and `geom` (distances + joint angles + hand angle).
-Output: `results/` (`summary.csv`, `per_class.csv`, confusion matrices as PNG and CSV, `accuracy_grid.png`)
-and `data/predictions_task11-12.csv` (out-of-fold predictions, for the error analysis).
-Details and results: `docs/task11-12-classifiers.md`.
+k-NN, Naive Bayes, decision tree, random forest, linear SVM and RBF SVM, each tuned with a grid
+search and scored with 5-fold cross-validation split by person, on four feature sets. Results
+go to `results/` (`summary.csv`, `per_class.csv`, confusion matrices, `accuracy_grid.png`).
+Details: [docs/task11-12-classifiers.md](docs/task11-12-classifiers.md).
 
-## Landmark sequences and filters (task 13)
-
-Needs the IPN archives and annotations from `download_ipn_subset.py` (step 1b above).
+### Landmark sequences and filters (task 13)
 
 ```bash
-python scripts/extract_sequences.py --videos 2   # quick test: 2 videos, 14 clips
-python scripts/extract_sequences.py              # all IPN throw_left / throw_right / no_gesture clips
-python scripts/filter_sequences.py               # moving average (5 frames) and low-pass (alpha 1/3)
+python scripts/extract_sequences.py --videos 2   # quick test
+python scripts/extract_sequences.py              # all IPN clips -> data/sequences/raw/
+python scripts/filter_sequences.py               # moving average, low-pass, 1€ -> data/sequences/filtered/
 ```
 
-Each IPN segment becomes one clip: every frame (plus 15 frames before and after) goes through a video-mode `HandDetector`, giving `data/sequences/raw/<clip_id>.npz` (landmarks in pixels per frame, NaN without a hand) and the index `data/sequences/clips.csv`. The videos are unpacked once to `data/ipn/videos/` (~4.8 GB).
-`filter_sequences.py` writes `data/sequences/filtered/<clip_id>.npz` (`lm`, `lm_ma`, `lm_lp`, and the 1€ output `lm_oe` from task 14), `results/task13_sequences_summary.csv` and `results/task13_wrist_example.png`.
+The filters (`src/filters.py`) are causal and work frame by frame, so they can run live.
+Details: [docs/task13-landmark-sequences.md](docs/task13-landmark-sequences.md).
 
-The filters (`src/filters.py`) are causal and work frame by frame, so the live demo can use them too:
-
-```python
-from src.filters import MovingAverage, LowPass, filter_sequence
-smooth = LowPass(alpha=1/3)
-y = smooth(hand.landmarks)                       # live, one frame at a time
-y_all = filter_sequence(z["lm"], MovingAverage(5))   # a whole clip; NaN frames reset the filter
-```
-
-Details (file format, filter formulas and their lag): `docs/task13-landmark-sequences.md`.
-
-## The 1€ filter, jitter and delay (task 14)
-
-Needs `data/sequences/` from task 13.
+### The 1€ filter, jitter and delay (task 14)
 
 ```bash
 python scripts/jitter_delay_study.py --limit 150   # quick test on 150 clips (~15 s)
-python scripts/jitter_delay_study.py               # all clips, 67 filter settings (~2.5 min with 7 workers)
-python scripts/filter_sequences.py                 # rerun: adds lm_oe (1€ filter) to the filtered clips
+python scripts/jitter_delay_study.py               # all clips, 67 filter settings (~2.5 min)
 ```
 
-`OneEuro` in `src/filters.py` is a low-pass whose cutoff grows with the speed (Casiez et al., 2012): smooth when the hand is still, quick when it moves. `src/filter_metrics.py` measures every filter on the IPN clips against zero-phase references (the clips have no ground truth): **jitter** = how far a landmark jumps from frame to frame while the hand is still, **slow-move jitter** = the same while it moves slowly, **delay** = how late it follows fast moves.
-Output: `results/task14_jitter_delay.csv`, `task14_same_jitter.csv`, `task14_jitter_delay.png`, `task14_example.png`.
-
-Chosen: `OneEuro(min_cutoff=1, beta=0.03)` (`ONE_EURO_PX`, for pixel coordinates). Against the 5-frame moving average at the wrist: 0.21 instead of 0.26 px/frame of jitter when still, about the same during slow moves, and 18 ms instead of 64 ms of delay on fast moves.
+`OneEuro` (`src/filters.py`) is a low-pass whose cutoff grows with the speed (Casiez et al.,
+2012): smooth when the hand is still, quick when it moves. `src/filter_metrics.py` measures
+**jitter** (how far a landmark jumps per frame while the hand is still) and **delay** (how late
+it follows fast moves) on the IPN clips. Chosen: `OneEuro(**ONE_EURO_PX)` (min_cutoff 1 Hz,
+beta 0.03 per pixel). Against the 5-frame moving average at the wrist: 0.21 instead of
+0.26 px/frame of jitter, and 18 ms instead of 64 ms of delay.
 
 ```python
 from src.filters import ONE_EURO_PX, OneEuro
-smooth = OneEuro(**ONE_EURO_PX)              # beta is per pixel: for 0..1 coordinates use 0.03 * image width
-y = smooth(landmarks_px, t_ms)               # needs the frame time; smooth.reset() when the hand is lost
+smooth = OneEuro(**ONE_EURO_PX)    # beta is per pixel: for 0..1 coordinates use 0.03 * image width
+y = smooth(landmarks_px, t_ms)     # needs the frame time; smooth.reset() when the hand is lost
 ```
 
-Details (formulas, how jitter and delay are measured, why this setting, limits): `docs/task14-jitter-delay.md`.
+Details: [docs/task14-jitter-delay.md](docs/task14-jitter-delay.md).
 
-## Decision rule (task 15)
-
-`src/decision.py` turns per-frame predictions into music commands: a gesture fires only after 6 frames in a row
-with confidence >= 0.75, fires once per hold (volume gestures repeat while held), and must be released for 3 frames
-before it can fire again. All values are settings (`RuleSettings`). `pick_hand` chooses the hand with the highest wrist.
+### Decision rule (task 15)
 
 ```python
 from src.decision import Prediction, to_commands
 to_commands([Prediction("palm", 0.9)] * 8)   # -> [(5, "play_pause")]
 ```
 
-Research behind the values (confidence sources, thresholds, idle hands): `python scripts/confidence_study.py`,
-details in `docs/task15-decision-rule.md`.
+All values are settings (`RuleSettings`). The research behind them:
+`python scripts/confidence_study.py`, details in [docs/task15-decision-rule.md](docs/task15-decision-rule.md).
 
-## Project layout
+### Final model and live control (task 16)
 
-- `src/` - reusable code (`landmarks.py`: `HandDetector`, `normalize.py`: landmark normalization, `features.py`: distance features, `joint_angles.py`: joint angles, `classify.py`: classifier experiments, `decision.py`: decision rule, `filters.py`: moving average, low-pass and 1€ filters, `filter_metrics.py`: jitter and delay)
-- `scripts/` - runnable scripts (`webcam_demo.py`, data download, `extract_landmarks.py`, `normalize_landmarks.py`, `make_distance_features.py`, `live_norm_check.py`, `train_classifiers.py`, `confidence_study.py`, `extract_sequences.py`, `filter_sequences.py`, `jitter_delay_study.py`)
-- `results/` - result tables and figures (committed, small)
-- `models/` - MediaPipe model file `hand_landmarker.task` (committed)
-- `tests/` - pytest tests
-- `docs/` - project documents
-- `requirements.txt` - pinned dependencies
+```bash
+python scripts/train_final_model.py   # retrain models/gesture_svm.joblib on all HaGRID hands (~5 s)
+```
+
+Details: [docs/task16-live-control.md](docs/task16-live-control.md).
