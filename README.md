@@ -154,21 +154,23 @@ python scripts/make_distance_features.py       # data/landmarks_norm.csv -> data
 distances cannot see the direction of the hand (thumb up vs down), so use them together with the angle.
 Details and first results: `docs/task10-distance-features.md`.
 
-## Classifiers (tasks 11 and 12)
+## Classifiers (tasks 11, 12 and 17)
 
 ```bash
 python scripts/train_classifiers.py --limit 1500      # quick test on a random 1500 hands (~2 min)
-python scripts/train_classifiers.py                   # all HaGRID hands, 6 models x 4 feature sets (~30 min)
+python scripts/train_classifiers.py                   # all HaGRID hands, 8 models x 4 feature sets (~50 min)
 python scripts/train_classifiers.py --models knn svm_rbf --features ux geom
 ```
 
 Joint angles (`src/joint_angles.py`): 15 bend angles (3 joints per finger) and 4 spread angles between neighbouring fingers, in 3-D.
 Models (`src/classify.py`): k-NN, Naive Bayes, decision tree (task 11), random forest, linear SVM, RBF SVM (task 12),
+gradient boosting, a small neural network (task 17),
 each tuned with an inner grid search and scored with 5-fold cross-validation split by person.
 Feature sets: `ux`, `nx`, `nx_angle` (normalized coordinates) and `geom` (distances + joint angles + hand angle).
 Output: `results/` (`summary.csv`, `per_class.csv`, confusion matrices as PNG and CSV, `accuracy_grid.png`)
 and `data/predictions_task11-12.csv` (out-of-fold predictions, for the error analysis).
-Details and results: `docs/task11-12-classifiers.md`.
+Best: RBF SVM on `ux` (0.961); gradient boosting and the network reach 0.960.
+Details and results: `docs/task11-12-classifiers.md`, `docs/task17-extra-classifiers.md`.
 
 ## Landmark sequences and filters (task 13)
 
@@ -231,10 +233,33 @@ to_commands([Prediction("palm", 0.9)] * 8)   # -> [(5, "play_pause")]
 Research behind the values (confidence sources, thresholds, idle hands): `python scripts/confidence_study.py`,
 details in `docs/task15-decision-rule.md`.
 
+## Swipe detector (task 18)
+
+Needs `data/sequences/` from task 13.
+
+```bash
+python scripts/swipe_study.py --limit 300   # quick test on 300 random clips (~1 min)
+python scripts/swipe_study.py               # all IPN clips: 3 landmarks x 4 filters x 88 settings (~5 min)
+```
+
+`src/swipe.py` fires `swipe_left` / `swipe_right` (the person's left/right, camera not mirrored) when a landmark moves sideways
+faster than a threshold, in palm sizes per second, for a few frames. A cooldown stops the hand's way back from firing the opposite swipe.
+
+```python
+from src.swipe import SwipeDetector
+detector = SwipeDetector()                     # middle fingertip, low-pass 1/3, 10 palm sizes/s, 2 frames
+event = detector.update(landmarks_px, t_ms)    # (21, 3) in pixels, or None when no hand
+```
+
+On the IPN test people the detector finds 42 % of the throws, with 1 % wrong direction and 0.3 false swipes per minute.
+IPN throws are hand flicks, so the fingertip works and the wrist (as in the plan) does not; the filter choice hardly matters.
+Swipes therefore stay an extra: next/previous keep their static gestures.
+Output: `results/task18_swipe_*.csv/png` and `data/predictions_task18.csv`. Details: `docs/task18-swipe-detector.md`.
+
 ## Project layout
 
-- `src/` - reusable code (`landmarks.py`: `HandDetector`, `normalize.py`: landmark normalization, `features.py`: distance features, `joint_angles.py`: joint angles, `classify.py`: classifier experiments, `decision.py`: decision rule, `filters.py`: moving average, low-pass and 1€ filters, `filter_metrics.py`: jitter and delay)
-- `scripts/` - runnable scripts (`webcam_demo.py`, data download, `extract_landmarks.py`, `normalize_landmarks.py`, `make_distance_features.py`, `live_norm_check.py`, `train_classifiers.py`, `confidence_study.py`, `extract_sequences.py`, `filter_sequences.py`, `jitter_delay_study.py`)
+- `src/` - reusable code (`landmarks.py`: `HandDetector`, `normalize.py`: landmark normalization, `features.py`: distance features, `joint_angles.py`: joint angles, `classify.py`: classifier experiments, `decision.py`: decision rule, `filters.py`: moving average, low-pass and 1€ filters, `filter_metrics.py`: jitter and delay, `swipe.py`: swipe detector)
+- `scripts/` - runnable scripts (`webcam_demo.py`, data download, `extract_landmarks.py`, `normalize_landmarks.py`, `make_distance_features.py`, `live_norm_check.py`, `train_classifiers.py`, `confidence_study.py`, `extract_sequences.py`, `filter_sequences.py`, `jitter_delay_study.py`, `swipe_study.py`)
 - `results/` - result tables and figures (committed, small)
 - `models/` - MediaPipe model file `hand_landmarker.task` (committed)
 - `tests/` - pytest tests

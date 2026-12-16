@@ -14,19 +14,20 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from src.classify import (FEATURE_SETS, TASK11_MODELS, TASK12_MODELS, confusion, evaluate,
-                          load_dataset, most_common_params, per_class)
+from src.classify import (FEATURE_SETS, TASK11_MODELS, TASK12_MODELS, TASK17_MODELS, confusion,
+                          evaluate, load_dataset, most_common_params, per_class)
 
 ROOT = Path(__file__).resolve().parents[1]
-ALL_MODELS = TASK11_MODELS + TASK12_MODELS
+ALL_MODELS = TASK11_MODELS + TASK12_MODELS + TASK17_MODELS
 LABEL = {"knn": "k-NN", "naive_bayes": "Naive Bayes", "decision_tree": "Decision tree",
-         "random_forest": "Random forest", "svm_linear": "SVM linear", "svm_rbf": "SVM RBF"}
+         "random_forest": "Random forest", "svm_linear": "SVM linear", "svm_rbf": "SVM RBF",
+         "gradient_boosting": "Gradient boosting", "mlp": "Neural network"}
 INK, MUTED = "#1f2328", "#59636e"
 
 
 def plot_confusions(cms: dict, classes: list[str], feats: str, accs: dict, path: Path) -> None:
     models = [m for m in ALL_MODELS if m in cms]
-    cols = min(3, len(models))
+    cols = min(4, len(models))
     rows = (len(models) + cols - 1) // cols
     fig, axes = plt.subplots(rows, cols, figsize=(4.2 * cols, 4.0 * rows), squeeze=False)
     for ax in axes.flat[len(models):]:
@@ -92,7 +93,7 @@ def write_csv(path: Path, rows: list[dict]) -> None:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Tasks 11-12: compare classifiers on landmark features.")
+    ap = argparse.ArgumentParser(description="Tasks 11, 12 and 17: compare classifiers on landmark features.")
     ap.add_argument("--norm", type=Path, default=ROOT / "data" / "landmarks_norm.csv")
     ap.add_argument("--dist", type=Path, default=ROOT / "data" / "features_dist.csv")
     ap.add_argument("--out", type=Path, default=ROOT / "results")
@@ -105,7 +106,7 @@ def main(argv=None) -> int:
     ap.add_argument("--inner", type=int, default=3)
     ap.add_argument("--jobs", type=int, default=-1)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--limit", type=int, default=0, help="only the first N rows (testing)")
+    ap.add_argument("--limit", type=int, default=0, help="a random subset of N hands (testing)")
     args = ap.parse_args(argv)
 
     for p in (args.norm, args.dist):
@@ -131,7 +132,7 @@ def main(argv=None) -> int:
             cms[m], accs[m] = confusion(y, r["pred"], classes), float(r["acc"].mean())
             pc = per_class(y, r["pred"], classes)
             summary.append({
-                "task": 11 if m in TASK11_MODELS else 12, "model": m, "features": feats,
+                "task": 11 if m in TASK11_MODELS else 12 if m in TASK12_MODELS else 17, "model": m, "features": feats,
                 "n_features": X.shape[1], "accuracy_mean": round(float(r["acc"].mean()), 4),
                 "accuracy_std": round(float(r["acc"].std()), 4),
                 "macro_f1_mean": round(float(r["f1"].mean()), 4),
