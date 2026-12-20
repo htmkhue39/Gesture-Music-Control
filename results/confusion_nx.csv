@@ -35,3 +35,15 @@ svm_rbf,dislike,2,13,1401,0,0,26
 svm_rbf,peace,0,0,1,1451,0,14
 svm_rbf,call,1,11,2,0,1423,29
 svm_rbf,no_gesture,58,77,65,46,46,2515
+gradient_boosting,palm,1466,0,0,0,0,18
+gradient_boosting,like,1,1386,10,0,8,41
+gradient_boosting,dislike,1,10,1399,0,0,32
+gradient_boosting,peace,0,0,1,1450,0,15
+gradient_boosting,call,1,11,2,0,1418,34
+gradient_boosting,no_gesture,52,76,59,47,42,2531
+mlp,palm,1472,0,0,0,0,12
+mlp,like,0,1392,12,0,5,37
+mlp,dislike,1,10,1393,1,0,37
+mlp,peace,0,0,1,1448,0,17
+mlp,call,1,10,2,0,1423,30
+mlp,no_gesture,56,80,66,48,47,2510
