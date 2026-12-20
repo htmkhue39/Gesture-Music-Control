@@ -40,7 +40,7 @@ python scripts/gesture_control.py --log recordings/session1.csv   # also log eve
 | `--model PATH` | `models/gesture_svm.joblib` | Gesture model |
 | `--threshold` | 0.75 | Minimum confidence for a frame to count (task 15) |
 | `--min-frames` | 6 | Frames in a row before a command (task 15) |
-| `--log CSV` | none | One row per frame: `frame,time_ms,label,confidence,command` |
+| `--log CSV` | none | One row per frame: `frame,time_ms,label,confidence,command,capture_ms` (analysed by `scripts/live_eval.py`, task 22) |
 
 The window shows the camera with the chosen hand and a side panel with the probability of
 every class, the state of the decision rule and the last command (task 19,

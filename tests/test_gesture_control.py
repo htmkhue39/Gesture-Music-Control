@@ -78,12 +78,12 @@ def test_latency_summary():
 def test_frame_log_writes_rows(tmp_path):
     path = tmp_path / "log.csv"
     with gc.FrameLog(path) as log:
-        log.write(0, 12, Prediction("like", 0.9), "volume_up")
+        log.write(0, 12, Prediction("like", 0.9), "volume_up", capture_ms=3)
         log.write(1, 45, Prediction(None, 0.0), None)
     lines = path.read_text().splitlines()
-    assert lines == ["frame,time_ms,label,confidence,command",
-                     "0,12,like,0.9,volume_up",
-                     "1,45,,0.0,"]
+    assert lines == ["frame,time_ms,label,confidence,command,capture_ms",
+                     "0,12,like,0.9,volume_up,3",
+                     "1,45,,0.0,,"]
 
 
 class FakeCamera:

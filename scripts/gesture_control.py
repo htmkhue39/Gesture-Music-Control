@@ -108,9 +108,15 @@ class LatencyStats:
 
 
 class FrameLog:
-    """Write one CSV row per frame, to tune the decision rule later on real clips."""
+    """Write one CSV row per frame, to tune the decision rule later on real clips.
 
-    COLUMNS = ["frame", "time_ms", "label", "confidence", "command"]
+    time_ms is when the frame was classified, capture_ms when the program received it from the
+    camera (both `time.monotonic()` in ms). The live evaluation (task 22,
+    `scripts/live_eval.py`) measures the gesture-to-command delay from capture_ms of the first
+    gesture frame.
+    """
+
+    COLUMNS = ["frame", "time_ms", "label", "confidence", "command", "capture_ms"]
 
     def __init__(self, path: Path):
         self.path = Path(path)
@@ -122,9 +128,11 @@ class FrameLog:
         self._writer.writerow(self.COLUMNS)
         return self
 
-    def write(self, frame: int, time_ms: int, prediction: Prediction, command: str | None) -> None:
+    def write(self, frame: int, time_ms: int, prediction: Prediction, command: str | None,
+              capture_ms: int | None = None) -> None:
         self._writer.writerow([frame, time_ms, prediction.label or "",
-                               round(prediction.confidence, 4), command or ""])
+                               round(prediction.confidence, 4), command or "",
+                               "" if capture_ms is None else capture_ms])
 
     def __exit__(self, *exc) -> None:
         self._file.close()
@@ -185,6 +193,7 @@ def main(argv: list[str] | None = None) -> int:
                           "or try another camera with --camera 1.")
                     break
                 start = time.perf_counter()
+                capture_ms = int(time.monotonic() * 1000)
                 height, width = frame.shape[:2]
                 # Detect on the raw frame (correct handedness); show a mirror view.
                 hands = detector.detect(frame, timestamp_ms=int(time.monotonic() * 1000))
@@ -196,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
                     last_command, last_command_time = result.command, time.monotonic()
                 if log:
                     log.write(frame_index, int(time.monotonic() * 1000), result.prediction,
-                              result.command)
+                              result.command, capture_ms)
 
                 stats.add("detect", (detected - start) * 1000)
                 stats.add("classify", (classified - detected) * 1000)
