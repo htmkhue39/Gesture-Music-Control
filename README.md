@@ -15,6 +15,9 @@ them: YouTube Music in a browser, Spotify, Apple Music, Windows media apps.
 | call (thumb and little finger out) | 🤙 | previous track |
 | any other hand, or no hand | | nothing |
 
+Left/right swipes were studied too (task 18) but are not used by the demo: they are less
+reliable than the static gestures.
+
 ## How it works
 
 ```
@@ -44,6 +47,7 @@ downloading any dataset.
 ## Requirements
 
 - Python 3.12
+- Git, or download the code as a ZIP from GitHub (Code > Download ZIP)
 - Windows x64, or a Mac with Apple Silicon on macOS 15 or newer (mediapipe 1.2.3 has no
   Intel-Mac wheel, and the opencv-contrib 5.1.0.95 arm64 wheels need macOS 15+)
 - A webcam
@@ -58,7 +62,7 @@ cd Gesture-Music-Control
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-pytest                      # all tests should pass
+pytest                      # about 3 minutes; all pass, 1 is skipped without the dataset
 ```
 
 **Windows (PowerShell)**: install Python 3.12 from https://www.python.org/downloads/ and tick
@@ -70,7 +74,7 @@ cd Gesture-Music-Control
 py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-pytest
+pytest                      # about 3 minutes; all pass, 1 is skipped without the dataset
 ```
 
 If PowerShell blocks the activate script, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
@@ -111,7 +115,8 @@ same command twice, lower or relax your hand in between.
 | `--camera N` | 0 | Camera index |
 | `--threshold` | 0.75 | Minimum confidence for a frame to count |
 | `--min-frames` | 6 | Frames in a row before a command fires |
-| `--log CSV` | none | Save one row per frame (label, confidence, command) |
+| `--log CSV` | none | Save one row per frame (label, confidence, command, times); see task 22 below |
+| `--model PATH` | `models/gesture_svm.joblib` | Another trained gesture model |
 
 More options, latency numbers and known limits: [docs/task16-live-control.md](docs/task16-live-control.md).
 
@@ -152,10 +157,11 @@ src/        reusable code
   classify.py       classifier experiments     gesture_model.py  the live gesture model
   decision.py       decision rule, pick_hand   filters.py        moving average, low-pass, 1€
   media_keys.py     media key presses          filter_metrics.py jitter and delay
-  live_view.py      the demo screen
+  live_view.py      the demo screen            swipe.py          swipe detector
+  live_eval.py      false commands and delay from demo logs
 scripts/    runnable scripts (gesture_control.py is the app; the rest build data and models)
 models/     hand_landmarker.task (MediaPipe) and gesture_svm.joblib (our SVM)
-results/    result tables and figures
+results/    result tables and figures (task22_logs/: the live evaluation logs)
 docs/       one document per task: method, sources, results
 tests/      pytest tests
 data/       datasets and extracted landmarks (not in git; made by the scripts below)
@@ -163,7 +169,8 @@ data/       datasets and extracted landmarks (not in git; made by the scripts be
 
 ## Development
 
-Everything below is only needed to rebuild the data or the model, or to reuse the code.
+Everything below is only needed to rebuild the data or the model, to reproduce the results,
+or to reuse the code.
 
 ### Hand landmarks in your own code
 
@@ -211,8 +218,8 @@ The download scripts can be stopped with Ctrl+C and restarted; finished images a
 If the server refuses partial downloads, download `<class>.zip` with a browser and add
 `--local-zip-dir <folder>`.
 
-IPN Hand is CC BY 4.0 (cite Benitez-Garcia et al., ICPR 2020). HaGRIDv2 is CC BY-SA 4.0-like
-(cite Nuzhdin et al., 2024).
+IPN Hand is CC BY 4.0 (cite Benitez-Garcia et al., ICPR 2020). HaGRIDv2 is under a variant of
+CC BY-SA 4.0, see https://github.com/hukenovs/hagrid (cite Nuzhdin et al., 2024).
 
 ### Normalization (task 9)
 
@@ -234,7 +241,7 @@ python scripts/make_distance_features.py       # data/landmarks_norm.csv -> data
 20 fingertip distances in palm-size units (`src/features.py`), plus 15 bend and 4 spread joint
 angles (`src/joint_angles.py`). Details: [docs/task10-distance-features.md](docs/task10-distance-features.md).
 
-## Classifiers (tasks 11, 12 and 17)
+### Classifiers (tasks 11, 12 and 17)
 
 ```bash
 python scripts/train_classifiers.py --limit 1500      # quick test on a random 1500 hands (~2 min)
@@ -242,7 +249,6 @@ python scripts/train_classifiers.py                   # all HaGRID hands, 8 mode
 python scripts/train_classifiers.py --models knn svm_rbf --features ux geom
 ```
 
-Joint angles (`src/joint_angles.py`): 15 bend angles (3 joints per finger) and 4 spread angles between neighbouring fingers, in 3-D.
 Models (`src/classify.py`): k-NN, Naive Bayes, decision tree (task 11), random forest, linear SVM, RBF SVM (task 12),
 gradient boosting, a small neural network (task 17),
 each tuned with an inner grid search and scored with 5-fold cross-validation split by person.
@@ -303,7 +309,8 @@ python scripts/train_final_model.py   # retrain models/gesture_svm.joblib on all
 
 Details: [docs/task16-live-control.md](docs/task16-live-control.md). The screen (side panel
 with the raw prediction and the decision rule): [docs/task19-live-demo-screen.md](docs/task19-live-demo-screen.md).
-## Swipe detector (task 18)
+
+### Swipe detector (task 18)
 
 Needs `data/sequences/` from task 13.
 
@@ -326,12 +333,13 @@ IPN throws are hand flicks, so the fingertip works and the wrist (as in the plan
 Swipes therefore stay an extra: next/previous keep their static gestures.
 Output: `results/task18_swipe_*.csv/png` and `data/predictions_task18.csv`. Details: `docs/task18-swipe-detector.md`.
 
-## Project layout
+### Live evaluation (task 22)
 
-- `src/` - reusable code (`landmarks.py`: `HandDetector`, `normalize.py`: landmark normalization, `features.py`: distance features, `joint_angles.py`: joint angles, `classify.py`: classifier experiments, `decision.py`: decision rule, `filters.py`: moving average, low-pass and 1€ filters, `filter_metrics.py`: jitter and delay, `swipe.py`: swipe detector)
-- `scripts/` - runnable scripts (`webcam_demo.py`, data download, `extract_landmarks.py`, `normalize_landmarks.py`, `make_distance_features.py`, `live_norm_check.py`, `train_classifiers.py`, `confidence_study.py`, `extract_sequences.py`, `filter_sequences.py`, `jitter_delay_study.py`, `swipe_study.py`)
-- `results/` - result tables and figures (committed, small)
-- `models/` - MediaPipe model file `hand_landmarker.task` (committed)
-- `tests/` - pytest tests
-- `docs/` - project documents
-- `requirements.txt` - pinned dependencies
+```bash
+python scripts/gesture_control.py --dry-run --log results/task22_logs/linh_normal_typing.csv
+python scripts/live_eval.py        # false commands per minute and delay, from all logs
+```
+
+Record normal computer use and deliberate gestures with the demo's `--log`, then analyse the
+logs: false commands per minute, the share of gestures that fired the right command, and the
+delay from gesture to command. Protocol and file names: [docs/task22-live-evaluation.md](docs/task22-live-evaluation.md).
