@@ -85,7 +85,11 @@ Findings:
 > image (300 of the 10,111 hands, 239 of them idle hands). This is also why they are misread
 > with high confidence: their landmarks are those of a real gesture. On the hands with their
 > own landmarks, 0.4 % of the idle hands fire at threshold 0.75, not 17.8 %. The highest-hand
-> rule of Sec. 3 is still useful in the live demo, where both hands can be in view. Details:
+> rule of Sec. 3 is still useful in the live demo, where both hands can be in view. The
+> same error lowers its score in Sec. 3: 280 of the 1,319 pairs contain a wrong-hand
+> landmark, which compares the gesturing hand with itself (the 23 ties are all such pairs).
+> On the 1,039 pairs where both hands have their own landmarks, the highest wrist picks the
+> gesturing hand in **99.4 %** of them (90.6 % on all pairs). Details:
 > `docs/task26-figures-errors.md`, Sec. 3.1.
 
 ## 3. Which hand to listen to

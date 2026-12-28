@@ -64,6 +64,7 @@ New in this task: bold. `confusion_ux.png` (tasks 11–12) is replaced by figure
 - **Earlier numbers that change:**
   - Task 11–12, finding 5: "no_gesture is the hardest class … idle hands 0.813". The idle hands are in fact the easiest kind of no_gesture hand (99.4 %). Their low score came from the landmarks.
   - Task 15, findings 2 and 3: "idle hands that fire" at threshold 0.7–0.8 (about 18 %) becomes 0.4 %. Task 15 also found that a threshold does not stop these hands because they are misread with high confidence. That is explained too: their landmarks are those of a real gesture. This was the main reason to expect false commands from the resting hand. The live logs cannot tell which hand fired, but they agree with a small risk: 11 false commands in 30.5 minutes (Sec. 3.2).
+  - Task 15, Sec. 3: the highest wrist picks the gesturing hand in 90.6 % of 1,319 pairs. On the 1,039 pairs where both hands have their own landmarks it is 99.4 %; the 23 "ties" are all wrong-hand pairs.
   - Task 23, Table 2, "hand found" counts any hand. Counting only the right hand gives 94.6 % instead of 97.5 %.
   The accuracies of the model comparison (tasks 11, 12, 17) are all measured on the same hands, so the ranking stands. Only the absolute numbers are about 3 points too low.
 - **Fix** (not done; it changes the data of tasks 6–12, 15 and 17): in the whole-image retry, keep a hand only if `landmarks_in_crop` is true, else record "not found". The report can instead give both numbers, as in the table above.
