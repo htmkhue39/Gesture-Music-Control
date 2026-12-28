@@ -1,0 +1,7 @@
+landmark_filter,ipn_false,ipn_per_min,ipn_low,ipn_high,change_per_min,change_low,change_high
+none,213,1.871,1.354,2.495,0.0,0.0,0.0
+moving average 3,212,1.863,1.323,2.539,-0.009,-0.136,0.131
+moving average 5,211,1.854,1.308,2.547,-0.018,-0.188,0.182
+moving average 9,187,1.643,1.228,2.114,-0.228,-0.49,-0.026
+moving average 15,161,1.415,1.035,1.847,-0.457,-0.763,-0.223
+1 euro (task 14),216,1.898,1.341,2.589,0.026,-0.085,0.151

@@ -10,7 +10,7 @@ The code is final once the `task26-27` branch is merged into `main`. After that,
 
 - `pytest`: 253 tests pass with `data/`. A fresh clone without `data/` passes all but one, which is skipped because it needs `data/landmarks_norm.csv`.
 - The trained model `models/gesture_svm.joblib` and the MediaPipe model `models/hand_landmarker.task` are in git, so the demo runs from a fresh clone without the datasets (README "Setup").
-- The demo's settings are those measured in task 22: threshold 0.75, 6 frames, highest hand. Task 26 shows that waiting 8 frames would cut the false commands by two thirds. We keep 6 for the final version because task 24 (which would test this live) was not done, and the replay alone cannot show how users react to the slower command.
+- The demo's settings are those measured in task 22: threshold 0.75, 6 frames, highest hand. Task 26 shows that waiting 8 frames would cut the false commands by two thirds. We keep 6 for the final version because the replay alone cannot show how users react to the slower command. Task 24, done after the freeze, compares the settings on more data (`docs/task24-smoothing-threshold.md`): a threshold of 0.85 (`--threshold 0.85`) cuts the false commands without adding delay. The default is unchanged, so the live results of task 22 still describe the final version.
 - Changes since the end of task 22: `--hide-camera` for the backup video (below), and the analysis scripts of task 26. The demo's behaviour is unchanged.
 - Known data issue, not fixed: 300 HaGRID hands carry the landmarks of another hand (`docs/task26-figures-errors.md`, Sec. 3.1). Retraining without them changes the accuracy by less than 0.1 point, so the model is kept.
 

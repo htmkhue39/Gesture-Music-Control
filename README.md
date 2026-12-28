@@ -139,7 +139,7 @@ player. On macOS, play/pause can open Apple Music if no other player is active.
 - **Gestures are recognized but the player does not react:** check the Accessibility
   permission (macOS) and that only one music player is open.
 - **Too many or too few commands:** raise `--threshold` (e.g. 0.8) or `--min-frames` (e.g. 8)
-  to make it stricter, lower them to make it react faster.
+  to make it stricter, lower them to make it react faster. Task 24 suggests `--threshold 0.85`.
 - **Never run `pip install opencv-python`.** It breaks `cv2`. If it was installed:
   ```bash
   pip uninstall -y opencv-python opencv-contrib-python
@@ -161,6 +161,7 @@ src/        reusable code
   live_view.py      the demo screen            swipe.py          swipe detector
   live_eval.py      false commands and delay from demo logs
   error_analysis.py confusions, wrong-hand landmarks, when MediaPipe loses the hand
+  replay.py         replay of logs and video with other settings (tasks 24, 25)
 scripts/    runnable scripts (gesture_control.py is the app; the rest build data and models)
 models/     hand_landmarker.task (MediaPipe) and gesture_svm.joblib (our SVM)
 results/    result tables and figures (task22_logs/: the live evaluation logs)
@@ -366,3 +367,19 @@ error notes: [docs/task26-figures-errors.md](docs/task26-figures-errors.md).
 finds no hand in the crop, `extract_landmarks.py` takes the best hand of the whole image.
 Without them the final model is 98.9 % right instead of 96.1 %; the model itself barely
 changes when retrained without them.
+
+### Settings, frame rate and features (tasks 24 and 25)
+
+```bash
+python scripts/settings_study.py                  # threshold, frames, smoothing (~2 min; needs data/)
+python scripts/settings_study.py --no-ipn         # only our live logs, no data/ needed
+python scripts/rate_feature_study.py              # frame rate, feature sets (~2 min; needs data/)
+python scripts/rate_feature_study.py --only-live  # only the frame rate on our logs
+```
+
+Replays the live logs and 114 minutes of IPN non-gesture video with other settings
+(`src/replay.py`). A threshold of 0.85 instead of 0.75 cuts the false commands (0.36 to 0.13 per
+minute in our logs, 1.87 to 1.19 on IPN) with the same median delay, for 2 missed gestures in
+150. On a 15 fps camera, `--min-frames 3` brings the delay back to that of a 30 fps camera.
+Details: [docs/task24-smoothing-threshold.md](docs/task24-smoothing-threshold.md),
+[docs/task25-frame-rate-features.md](docs/task25-frame-rate-features.md).
