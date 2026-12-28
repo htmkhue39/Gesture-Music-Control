@@ -10,7 +10,9 @@ dislike = volume down, peace = next, call = previous). q or Esc quits.
 
 The window (task 19) shows the camera with the chosen hand in green (other hands in gray)
 and a side panel: the probability of every class for this frame, what the decision rule is
-doing, the last command and the gesture list (`src/live_view.py`).
+doing, the last command and the gesture list (`src/live_view.py`). With --hide-camera the
+camera image is replaced by black, so only the hand skeletons are shown: for recording the
+demo without faces (task 27).
 """
 from __future__ import annotations
 
@@ -54,6 +56,11 @@ def read_frame(cap, timeout_s: float = CAMERA_TIMEOUT_SECONDS) -> np.ndarray | N
         if time.monotonic() > deadline:
             return None
         time.sleep(0.01)
+
+
+def camera_view(frame: np.ndarray, hide: bool = False) -> np.ndarray:
+    """The image to draw the hands on: the mirrored camera frame, or black if `hide`."""
+    return np.zeros_like(frame) if hide else cv2.flip(frame, 1)
 
 
 def classify_frame(hands: list[Hand], width: int, height: int,
@@ -149,6 +156,8 @@ def parse_args(argv: list[str] | None):
     parser.add_argument("--min-frames", type=int, default=defaults.min_frames,
                         help=f"frames in a row before a command (default {defaults.min_frames})")
     parser.add_argument("--log", type=Path, help="write every frame's prediction to this CSV")
+    parser.add_argument("--hide-camera", action="store_true",
+                        help="show only the hand skeletons on black, not the camera image")
     return parser.parse_args(argv)
 
 
@@ -217,7 +226,7 @@ def main(argv: list[str] | None = None) -> int:
                 if time.monotonic() - last_command_time > COMMAND_SHOWN_SECONDS:
                     last_command = None
 
-                view = cv2.flip(frame, 1)
+                view = camera_view(frame, args.hide_camera)
                 others = [hand for i, hand in enumerate(hands) if i != result.chosen]
                 draw_hands(view, mirror_hands(others), colour=OTHER_HAND_COLOUR)
                 if result.chosen is not None:

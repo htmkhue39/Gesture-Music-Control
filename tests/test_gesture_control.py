@@ -108,3 +108,12 @@ def test_read_frame_waits_through_failed_reads():
 
 def test_read_frame_gives_up_after_timeout():
     assert gc.read_frame(FakeCamera([]), timeout_s=0.05) is None
+
+
+def test_camera_view_mirrors_or_hides():
+    frame = np.zeros((2, 3, 3), dtype=np.uint8)
+    frame[:, 0] = 255                                   # left column white
+    assert gc.camera_view(frame)[:, 2].min() == 255     # mirrored: now the right column
+    hidden = gc.camera_view(frame, hide=True)
+    assert hidden.shape == frame.shape and hidden.max() == 0
+    assert gc.parse_args(["--hide-camera"]).hide_camera and not gc.parse_args([]).hide_camera
