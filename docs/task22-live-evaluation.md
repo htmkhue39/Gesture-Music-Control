@@ -191,9 +191,9 @@ Khue's camera delivered 15 fps, which doubled her delay.
 The decision rule does real work: with a low threshold and 3 frames, the same predictions give
 4.6 times more false activations and 4 % wrong commands. Waiting 8 frames instead of 6 would
 cut the false activations to about a third (0.13 per minute, 4 in 30.5 minutes) for one missed
-attempt in 150 and about 80 ms more delay. This is the trade-off task 24 studies; the demo keeps
-the default for now. The replay underestimates the recall of the stricter settings: we
-lowered the hand soon after the command came at 6 frames, and with a slower rule we would have
+attempt in 150 and about 80 ms more delay. Task 24 studies this trade-off
+(`docs/task24-smoothing-threshold.md`); the demo keeps the default. The replay underestimates the
+recall of the stricter settings: we lowered the hand soon after the command came at 6 frames, and with a slower rule we would have
 held it longer.
 
 ## 5. Limits

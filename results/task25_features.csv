@@ -1,0 +1,5 @@
+features,n_features,accuracy,accuracy_own,gestures_counted,other_hands_counted,ipn_false,ipn_per_min,ipn_low,ipn_high,change_per_min,change_low,change_high,ipn_play_pause,ipn_volume_up,ipn_volume_down,ipn_next,ipn_previous,ms_features,ms_total
+ux,42,0.9612,0.9888,0.9785,0.0031,219,1.924,1.385,2.574,0.0,0.0,0.0,134,5,15,64,1,0.079,0.719
+nx,42,0.9551,0.9825,0.9705,0.0047,363,3.189,2.218,4.332,1.265,0.297,2.339,45,9,273,36,0,0.092,0.722
+nx_angle,44,0.9602,0.9877,0.9774,0.0031,295,2.592,1.751,3.53,0.668,-0.209,1.538,60,14,168,53,0,0.101,0.732
+geom,41,0.9587,0.9857,0.9686,0.0031,225,1.977,1.216,2.845,0.053,-0.859,0.99,22,8,158,35,2,0.449,1.015
