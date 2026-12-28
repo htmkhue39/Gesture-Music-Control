@@ -2,7 +2,7 @@
 
 > Write the dataset section: the gesture list, the HaGRIDv2 subset, and our own clips and how we recorded them. End: the dataset section of the report.
 
-The text between the two lines below is the section for the report, ready to paste. The part in **[square brackets]** still needs input: the number of the live evaluation section in the report. Where each number comes from: the notes at the end.
+The text between the two lines below is the section for the report, ready to paste. The parts in **[square brackets]** still need input: the numbers of the live evaluation and error analysis sections in the report. Where each number comes from: the notes at the end.
 
 ---
 
@@ -51,6 +51,8 @@ landmarks differ from the landmarks shipped with HaGRID (also made with MediaPip
 | **Total** | **10,373** | **7,709** | **97.5 %** | **10,111** |
 
 The 10,111 hands come from 7,541 different people. The no_gesture class is the largest (2,807 hands), which suits its role: it must cover every hand that is not a command.
+
+The whole-image retry has a flaw that we found only in the error analysis (Section **[error analysis]**): it keeps the best hand anywhere in the image, which may be the other hand of the person. For 300 of the 10,111 hands (3.0 %), 239 of them resting second hands, the stored landmarks belong to the other hand. Counting only hands found with their own landmarks, MediaPipe found 94.6 % of the selected hands instead of 97.5 %. We kept these hands in the data, because retraining without them changes the model's accuracy by less than 0.1 point, and report the classifier results both with and without them.
 
 ### IPN Hand subset
 
@@ -103,6 +105,7 @@ No person appears on both the training and the test side of any result.
 | IPN split, 37 + 13 people | `data/sequences/clips.csv` (`split`), `docs/task18-swipe-detector.md` |
 | HaGRIDv2 and IPN facts, licences | https://github.com/hukenovs/hagrid and https://gibranbenitez.github.io/IPN_Hand/ (read 2026-12-20) |
 | Our recordings | `results/task22_sessions.csv` (`minutes`, `frames`, `fps`), made by `python scripts/live_eval.py` from `results/task22_logs/` |
+| 300 wrong-hand landmarks, 94.6 % found with their own landmarks | `results/task26_wrong_hands.csv`, `python scripts/error_analysis.py` (task 26) |
 
 **Licence:** the HaGRID GitHub page says "a variant of CC BY-SA 4.0" (with its own licence PDF), not CC BY 4.0 as in the project plan's source list. The text above uses the GitHub wording.
 

@@ -117,6 +117,7 @@ same command twice, lower or relax your hand in between.
 | `--min-frames` | 6 | Frames in a row before a command fires |
 | `--log CSV` | none | Save one row per frame (label, confidence, command, times); see task 22 below |
 | `--model PATH` | `models/gesture_svm.joblib` | Another trained gesture model |
+| `--hide-camera` | off | Show only the hand skeletons on black, no camera image (to record the demo without faces) |
 
 More options, latency numbers and known limits: [docs/task16-live-control.md](docs/task16-live-control.md).
 

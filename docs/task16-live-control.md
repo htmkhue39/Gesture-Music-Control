@@ -41,6 +41,7 @@ python scripts/gesture_control.py --log recordings/session1.csv   # also log eve
 | `--threshold` | 0.75 | Minimum confidence for a frame to count (task 15) |
 | `--min-frames` | 6 | Frames in a row before a command (task 15) |
 | `--log CSV` | none | One row per frame: `frame,time_ms,label,confidence,command,capture_ms` (analysed by `scripts/live_eval.py`, task 22) |
+| `--hide-camera` | off | Black background instead of the camera image, only the hand skeletons (task 27, backup video without faces) |
 
 The window shows the camera with the chosen hand and a side panel with the probability of
 every class, the state of the decision rule and the last command (task 19,
