@@ -2,7 +2,7 @@
 
 > Write the dataset section: the gesture list, the HaGRIDv2 subset, and our own clips and how we recorded them. End: the dataset section of the report.
 
-The text between the two lines below is the section for the report, ready to paste. Parts in **[square brackets]** still need input: the reasons from the task 4 notes (they are not in the repo) and the number of the live evaluation section in the report. Where each number comes from: the notes at the end.
+The text between the two lines below is the section for the report, ready to paste. The part in **[square brackets]** still needs input: the number of the live evaluation section in the report. Where each number comes from: the notes at the end.
 
 ---
 
@@ -13,7 +13,7 @@ Our own recordings come from using the finished demo and measure how it behaves 
 
 ### Gestures
 
-The system knows five control gestures and a "no gesture" class (Table 1). The gestures are HaGRIDv2 classes, chosen after running MediaPipe Hands on sample images of the candidate classes to see which ones it handles well **[add the reasons from the task 4 notes]**. Three more HaGRIDv2 classes (ok, rock and stop) were downloaded as backups in case a chosen gesture
+The system knows five control gestures and a "no gesture" class (Table 1). The gestures are HaGRIDv2 classes. Before choosing them we ran MediaPipe Hands on a small sample of images of the candidate classes, and it handled the five chosen gestures well; the full subset later confirmed this (MediaPipe found the hand in 96–99 % of the images, Table 2). Three more HaGRIDv2 classes (ok, rock and stop) were downloaded as backups in case a chosen gesture
 failed, and were not needed. The "no gesture" class contains every hand that should not send a command. Two IPN Hand classes, throw left and throw right, are used for the swipe detector, an extra that the demo does not use.
 
 *Table 1. Gestures and commands.*
@@ -71,7 +71,7 @@ In about half of the non-gesture frames no hand is found. This is the data, not 
 
 ### Our own recordings
 
-We planned to record our own clips of the gestures and of normal activities. Because IPN Hand already provides swipes and natural non-gesture movement from 50 people, we did not record video. Our own data come from using the finished demo instead (Section **[live evaluation]**). Each of us ran the demo with their own laptop webcam, in their usual place and light, and logged every frame: the predicted class, its confidence, the command sent and the time. No images are stored, so no faces are recorded or published.
+We planned to record our own video clips of the gestures and of normal activities, because the video datasets we considered, IPN Hand and Jester (Materzynska et al., 2019), contain neither peace nor call. In the end this was not needed: the five gestures are recognized from single frames, so the classifier learns them from HaGRIDv2 photos, and IPN Hand already provides swipes and natural non-gesture movement from 50 people. We therefore did not record video. Our own data come from using the finished demo instead (Section **[live evaluation]**). Each of us ran the demo with their own laptop webcam, in their usual place and light, and logged every frame: the predicted class, its confidence, the command sent and the time. No images are stored, so no faces are recorded or published.
 
 - **Normal use** (false activations): about 5 minutes of typing, using the mouse and reading, and about 5 minutes with the hands busy near the face and the keyboard (drinking, touching the face, using a phone, talking with the hands), without making the control gestures on purpose.
 - **Gestures** (recall and delay): each of the five gestures shown 10 times, with the hand lowered in between.
@@ -106,8 +106,11 @@ No person appears on both the training and the test side of any result.
 
 **Licence:** the HaGRID GitHub page says "a variant of CC BY-SA 4.0" (with its own licence PDF), not CC BY 4.0 as in the project plan's source list. The text above uses the GitHub wording.
 
-**References used in this section** (already in the project description, except IPN Hand):
+**Gesture choice** (Sec. "Gestures" and "Our own recordings"): from the task 4 notes. Five HaGRIDv2 gestures plus no_gesture, tested on a small sample, looked good. For video, IPN Hand and maybe Jester; neither has peace or call, hence the plan to record video ourselves.
+
+**References used in this section** (already in the project description, except IPN Hand and Jester):
 
 - Nuzhdin, A., Nagaev, A., Sautin, A., Kapitanov, A. & Kvanchiani, K. (2024), HaGRIDv2: 1M Images for Static and Dynamic Hand Gesture Recognition, arXiv:2412.01508.
-- Benitez-Garcia, G., Olivares-Mercado, J., Sanchez-Perez, G. & Yanai, K. (2021), IPN Hand: A Video Dataset and Benchmark for Real-Time Continuous Hand Gesture Recognition, 25t International Conference on Pattern Recognition (ICPR 2020), pp. 4340–4347.
+- Benitez-Garcia, G., Olivares-Mercado, J., Sanchez-Perez, G. & Yanai, K. (2021), IPN Hand: A Video Dataset and Benchmark for Real-Time Continuous Hand Gesture Recognition, 25th International Conference on Pattern Recognition (ICPR 2020), pp. 4340–4347.
+- Materzynska, J., Berger, G., Bax, I. & Memisevic, R. (2019), The Jester Dataset: A Large-Scale Video Dataset of Human Gestures, IEEE/CVF International Conference on Computer Vision Workshops (ICCVW).
 - Zhang, F., Bazarevsky, V., Vakunov, A., Tkachenka, A., Sung, G., Chang, C.-L. & Grundmann, M. (2020), MediaPipe Hands: On-device Real-time Hand Tracking, arXiv:2006.10214.
