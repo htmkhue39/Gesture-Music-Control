@@ -99,27 +99,102 @@ delays then start when the first frame was classified, so they leave out its pro
 
 ## 4. Results
 
-*To fill in after the recordings: paste the summary printed by `python scripts/live_eval.py`.*
+Recorded by the three of us, December 2026: 21 logs, 30.5 minutes of normal use and 150
+gesture attempts. All logs ran with the default settings (`logged_mismatches` = 0 everywhere)
+and all have `capture_ms`.
+
+*Table 4. Live results per person (default settings: threshold 0.75, 6 frames).*
 
 | | Linh | Khue | Nhi | All |
-| --- | --- | --- | --- | --- |
-| Normal use, minutes | | | | |
-| False activations per minute | | | | |
-| Recall (right command per attempt) | | | | |
-| Wrong commands per attempt | | | | |
-| Delay, median (ms) | | | | |
-| Delay, 90th percentile (ms) | | | | |
-| Frames per second | | | | |
+| --- | ---: | ---: | ---: | ---: |
+| Normal use, minutes | 9.9 | 10.3 | 10.3 | 30.5 |
+| False activations (typing + mixed) | 0 + 0 | 0 + 3 | 2 + 6 | 11 |
+| False activations per minute | 0.00 | 0.29 | 0.78 | **0.36** |
+| Recall (right command per attempt) | 50/50 | 50/50 | 50/50 | **150/150** |
+| Wrong commands per attempt | 0 | 0 | 0 | **0** |
+| Delay, median (ms) | 234 | 360 | 185 | **234** |
+| Delay, 90th percentile (ms) | 266 | 427 | 230 | **362** |
+| Frames per second | 29–30 | 15 | 27–30 | 15–30 |
 
-Questions the results should answer for the report:
+Summary printed by `python scripts/live_eval.py`:
 
-- Which commands fire by mistake, and during which activity (`events_<command>` per file)?
-  Task 15 expected the idle second hand to be the main risk; the highest-hand rule
-  (`pick_hand`) was chosen on HaGRID photos only.
-- Is the median delay close to the expected value? At 25–30 fps, 6 frames take 200–240 ms,
-  plus the processing time printed by the demo at exit.
-- Does the replay show a setting with clearly fewer false activations for a small loss of
-  recall or delay?
+```
+Normal use (every command is false)
+  file                                 min   fps  hand  events   /min
+  khue_normal_mixed.csv                5.2  15.0   65%       3   0.58
+  khue_normal_typing.csv               5.1  14.9    1%       0   0.00
+  linh_normal_mixed.csv                5.0  29.0   95%       0   0.00
+  linh_normal_typing.csv               4.9  29.6    1%       0   0.00
+  nhi_normal_mixed.csv                 5.1  29.1   54%       6   1.17
+  nhi_normal_typing.csv                5.2  26.8   13%       2   0.39
+  total 30.5 min: 0.36 false commands per minute (0.36 key presses per minute, volume repeats included)
+
+Gestures
+  file                                  hits  wrong  extra  median ms  p90 ms
+  khue_call.csv                       10/10       0      0        359     368
+  khue_dislike.csv                    10/10       0      0        361     398
+  khue_like.csv                       10/10       0      0        362     694
+  khue_palm.csv                       10/10       0      0        359     436
+  khue_peace.csv                      10/10       0      0        361     368
+  linh_call.csv                       10/10       0      0        226     277
+  linh_dislike.csv                    10/10       0      0        250     272
+  linh_like.csv                       10/10       0      0        234     299
+  linh_palm.csv                       10/10       0      1        219     235
+  linh_peace.csv                      10/10       0      0        204     267
+  nhi_call.csv                        10/10       0      0        192     202
+  nhi_dislike.csv                     10/10       0      0        200     238
+  nhi_like.csv                        10/10       0      0        182     201
+  nhi_palm.csv                        10/10       0      0        189     202
+  nhi_peace.csv                       10/10       0      0        182     222
+  total: 100% of 150 attempts fired the right command, 0.00 wrong commands per attempt
+  delay over 151 commands: median 234 ms, 90th percentile 362 ms
+```
+
+**Which commands fire by mistake.** 10 of the 11 false activations are play/pause (palm), one
+is previous (call). 9 happened in the mixed sessions, where a hand was in view 54–95 % of the
+time; 2 in Nhi's typing session, the only typing session with a hand in view for more than 1 %
+of the time (13 %). The false palms were confident (0.81–0.96 on the frame that fired), so an
+open hand during normal activity really looks like the palm gesture to the classifier. This
+matches the likely cause named in task 11–12: a relaxed open hand looks like palm. The logs do
+not say which hand it was or what the person was doing, so we cannot tell whether it was a
+second hand.
+The rate differs a lot between people: Linh had a hand in view 95 % of her mixed session and
+no false activation, Nhi 8 in 10 minutes. With 11 events in total, the overall rate is only
+known roughly: 0.18–0.65 per minute (95 % Poisson interval), that is one false command every
+1.5 to 5.6 minutes of normal use, or every 3 minutes on average.
+
+**Recall.** Every one of the 150 attempts fired the right command and no attempt fired a wrong
+one; with 150 attempts the true recall is at least 98 % (95 % confidence). One of Linh's palm
+attempts fired play/pause twice (`extra`), which toggles the music back. These are deliberate
+gestures facing the camera, the best case (Sec. 5).
+
+**Delay.** The median delay is what the decision rule predicts: the command fires on the 6th
+frame of the gesture, 5 frame intervals after its first frame, plus the processing of that
+frame (median 16–21 ms per frame, `time_ms − capture_ms`). At 30 fps this gives
+5 × 33 + 20 ≈ 185 ms (Nhi: 185 ms); at 15 fps, 5 × 67 + 20 ≈ 355 ms (Khue: 360 ms). In 28 of
+Linh's 51 gestures the first one or two frames were classified correctly but below the
+threshold, which adds a frame or two: a median of 6 intervals, hence 234 ms.
+So the delay is set by the frame rate of the camera and the 6-frame wait, not by the model:
+Khue's camera delivered 15 fps, which doubled her delay.
+
+**Replay** (`results/task22_replay.csv`, same logs, other settings):
+
+| Threshold | Frames | False per min | Recall | Wrong per attempt | Delay median / p90 (ms) |
+| ---: | ---: | ---: | ---: | ---: | --- |
+| 0.5 | 3 | 1.67 | 100 % | 0.040 | 102 / 161 |
+| 0.75 | 4 | 0.53 | 100 % | 0.007 | 171 / 228 |
+| **0.75** | **6** | **0.36** | **100 %** | **0** | **234 / 362** |
+| 0.8 | 6 | 0.26 | 99.3 % | 0 | 234 / 365 |
+| 0.75 | 8 | 0.13 | 99.3 % | 0 | 312 / 495 |
+| 0.9 | 12 | 0.03 | 87.3 % | 0 | 469 / 763 |
+
+The decision rule does real work: with a low threshold and 3 frames, the same predictions give
+4.6 times more false activations and 4 % wrong commands. Waiting 8 frames instead of 6 would
+cut the false activations to about a third (0.13 per minute, 4 in 30.5 minutes) for one missed
+attempt in 150 and about 80 ms more delay. This is the trade-off task 24 studies; the demo keeps
+the default for now. The replay underestimates the recall of the stricter settings: we
+lowered the hand soon after the command came at 6 frames, and with a slower rule we would have
+held it longer.
 
 ## 5. Limits
 

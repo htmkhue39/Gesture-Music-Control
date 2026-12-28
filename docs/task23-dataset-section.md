@@ -4,8 +4,9 @@
 > we recorded them. End: the dataset section of the report.
 
 The text between the two lines below is the section for the report, ready to paste. Parts in
-**[square brackets]** still need input: the reasons from the task 4 notes, and the live
-recording numbers from task 22. Where each number comes from: the notes at the end.
+**[square brackets]** still need input: the reasons from the task 4 notes (they are not in the
+repo) and the number of the live evaluation section in the report. Where each number comes
+from: the notes at the end.
 
 ---
 
@@ -30,7 +31,7 @@ an extra that the demo does not use.
 
 | Gesture | Description | Command |
 | --- | --- | --- |
-| palm | open hand, fingers together, palm to the camera | play / pause |
+| palm | open hand, fingers apart, palm to the camera | play / pause |
 | like | thumb up | volume up (repeats while held) |
 | dislike | thumb down | volume down (repeats while held) |
 | peace | index and middle finger up (V sign) | next track |
@@ -120,8 +121,8 @@ and the time. No images are stored, so no faces are recorded or published.
 - **Gestures** (recall and delay): each of the five gestures shown 10 times, with the hand
   lowered in between.
 
-In total: **[N]** minutes of normal use and **[N]** gesture attempts from three people, at
-**[N–N]** frames per second.
+In total: 30.5 minutes of normal use and 150 gesture attempts from three people (21 logs,
+about 55,000 frames). Two of the webcams delivered 27–30 frames per second, the third 15.
 
 ### How the data are split
 
@@ -152,7 +153,7 @@ and class. IPN Hand has 50 people. Our recordings come from only three people.
 | Table 3 | `results/task13_sequences_summary.csv` (median clip lengths: 60.5, 58 and 103 frames at 30 fps) |
 | IPN split, 37 + 13 people | `data/sequences/clips.csv` (`split`), `docs/task18-swipe-detector.md` |
 | HaGRIDv2 and IPN facts, licences | https://github.com/hukenovs/hagrid and https://gibranbenitez.github.io/IPN_Hand/ (read 2026-12-20) |
-| Our recordings | `python scripts/live_eval.py` after the task 22 recordings: `minutes` and `fps` in `results/task22_sessions.csv` |
+| Our recordings | `results/task22_sessions.csv` (`minutes`, `frames`, `fps`), made by `python scripts/live_eval.py` from `results/task22_logs/` |
 
 **Licence:** the HaGRID GitHub page says "a variant of CC BY-SA 4.0" (with its own licence
 PDF), not CC BY 4.0 as in the project plan's source list. The text above uses the GitHub

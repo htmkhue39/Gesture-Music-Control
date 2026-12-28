@@ -343,3 +343,7 @@ python scripts/live_eval.py        # false commands per minute and delay, from a
 Record normal computer use and deliberate gestures with the demo's `--log`, then analyse the
 logs: false commands per minute, the share of gestures that fired the right command, and the
 delay from gesture to command. Protocol and file names: [docs/task22-live-evaluation.md](docs/task22-live-evaluation.md).
+
+Result (three people, 30.5 minutes of normal use, 150 gestures): 0.36 false commands per
+minute, almost all play/pause from an open hand; 150 of 150 gestures fired the right command;
+median delay 234 ms (185 ms at 30 fps, 360 ms with a 15 fps camera).
