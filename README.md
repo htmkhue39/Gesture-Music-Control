@@ -159,6 +159,7 @@ src/        reusable code
   media_keys.py     media key presses          filter_metrics.py jitter and delay
   live_view.py      the demo screen            swipe.py          swipe detector
   live_eval.py      false commands and delay from demo logs
+  error_analysis.py confusions, wrong-hand landmarks, when MediaPipe loses the hand
 scripts/    runnable scripts (gesture_control.py is the app; the rest build data and models)
 models/     hand_landmarker.task (MediaPipe) and gesture_svm.joblib (our SVM)
 results/    result tables and figures (task22_logs/: the live evaluation logs)
@@ -347,3 +348,20 @@ delay from gesture to command. Protocol and file names: [docs/task22-live-evalua
 Result (three people, 30.5 minutes of normal use, 150 gestures): 0.36 false commands per
 minute, almost all play/pause from an open hand; 150 of 150 gestures fired the right command;
 median delay 234 ms (185 ms at 30 fps, 360 ms with a 15 fps camera).
+
+### Final figures and error analysis (task 26)
+
+```bash
+python scripts/error_analysis.py                # ~2 min; needs data/
+python scripts/error_analysis.py --only-live    # only the live figures, from results/task22_*
+```
+
+Writes `results/task26_*.csv` and `.png`: the confusions of the final model, the hands that
+MediaPipe finds against hand size and brightness, the hand speed before a loss in IPN video,
+and the live figures (false commands, delay, replay trade-off). Figure list for the report and
+error notes: [docs/task26-figures-errors.md](docs/task26-figures-errors.md).
+
+300 of the 10,111 HaGRID hands (3 %) carry the landmarks of another hand: when MediaPipe
+finds no hand in the crop, `extract_landmarks.py` takes the best hand of the whole image.
+Without them the final model is 98.9 % right instead of 96.1 %; the model itself barely
+changes when retrained without them.

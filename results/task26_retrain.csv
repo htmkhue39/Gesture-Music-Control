@@ -1,0 +1,3 @@
+trained_on,acc_own_landmarks
+all hands,0.9889
+without wrong-hand landmarks,0.9894

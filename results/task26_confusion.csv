@@ -1,0 +1,15 @@
+hands,kind,n,palm,like,dislike,peace,call,no_gesture
+all,palm,1484,1474,0,0,0,0,10
+all,like,1446,1,1405,0,0,6,34
+all,dislike,1442,0,0,1418,0,0,24
+all,peace,1466,0,0,0,1453,0,13
+all,call,1466,0,11,0,0,1425,30
+all,no_gesture,1480,7,7,1,1,1,1463
+all,idle,1327,47,61,54,46,37,1082
+own_landmarks,palm,1481,1474,0,0,0,0,7
+own_landmarks,like,1435,1,1405,0,0,6,23
+own_landmarks,dislike,1433,0,0,1418,0,0,15
+own_landmarks,peace,1458,0,0,0,1453,0,5
+own_landmarks,call,1455,0,11,0,0,1425,19
+own_landmarks,no_gesture,1461,6,6,1,1,1,1446
+own_landmarks,idle,1088,1,2,4,0,0,1081

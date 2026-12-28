@@ -1,0 +1,4 @@
+label,segment_frames,hand_found,losses,speed_median_px,speed_p90_px,speed_before_loss_median_px,losses_after_fast_frame,losses_near_border,gap_median_frames,gaps_of_1_2_frames
+throw_left,13465,0.9482,138,3.4,15.0,18.2,0.529,0.065,2.0,0.594
+throw_right,13106,0.938,168,3.5,14.4,14.9,0.417,0.071,2.0,0.643
+no_gesture,204786,0.4711,2246,2.7,12.1,11.9,0.4,0.207,6.0,0.39

@@ -1,0 +1,8 @@
+kind,hands,wrong_hand,share,errors_all,errors_of_wrong_hands
+palm,1484,3,0.002,10,3
+like,1446,11,0.0076,41,11
+dislike,1442,9,0.0062,24,9
+peace,1466,8,0.0055,13,8
+call,1466,11,0.0075,41,11
+no_gesture,1480,19,0.0128,17,2
+idle,1327,239,0.1801,245,238
