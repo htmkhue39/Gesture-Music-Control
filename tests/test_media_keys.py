@@ -1,9 +1,15 @@
 """Tests for sending commands as media keys (task 16)."""
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 from pynput.keyboard import Key
 
 from src.decision import DEFAULT_COMMANDS
 from src.media_keys import COMMAND_KEYS, PERMISSION_HINT, MediaKeySender, PrintSender
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class FakeController:
@@ -47,3 +53,13 @@ def test_failed_press_prints_hint_once(capsys):
 def test_print_sender(capsys):
     assert PrintSender().send("next") is True
     assert capsys.readouterr().out == "-> next\n"
+
+
+def test_dry_run_works_without_a_keyboard_backend():
+    """On a machine without a display, importing pynput.keyboard fails."""
+    code = ("import sys; sys.modules['pynput.keyboard'] = None\n"
+            "from src.media_keys import PrintSender\n"
+            "PrintSender().send('next')")
+    result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "-> next\n"

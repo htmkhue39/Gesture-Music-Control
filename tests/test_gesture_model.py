@@ -110,6 +110,23 @@ def test_load_rejects_mismatched_file(tmp_path, field, value):
         GestureClassifier.load(path, expected_classes=classifier.classes)
 
 
+@pytest.mark.parametrize("columns, labels, message", [
+    (slice(0, 40), None, "40 features"),                 # pipeline trained on other features
+    (slice(None), {"like": "call"}, "pipeline classes"),  # pipeline trained on other classes
+])
+def test_load_rejects_pipeline_that_does_not_match_its_metadata(tmp_path, columns, labels, message):
+    X, y = three_class_data()
+    classifier = GestureClassifier(train_model(X, y))
+    other_y = np.array([(labels or {}).get(label, label) for label in y])
+    path = tmp_path / "model.joblib"
+    classifier.save(path)
+    saved = joblib.load(path)
+    saved["pipeline"] = train_model(X[:, columns], other_y)
+    joblib.dump(saved, path)
+    with pytest.raises(ValueError, match=message):
+        GestureClassifier.load(path, expected_classes=classifier.classes)
+
+
 def test_predict_rejects_wrong_shape():
     X, y = three_class_data()
     classifier = GestureClassifier(train_model(X, y))

@@ -93,6 +93,41 @@ def test_reset_forgets_the_current_run():
     assert rule.update(Prediction("palm", 0.9)) is None
 
 
+def updates(rule, predictions):
+    return [rule.update(p) for p in predictions]
+
+
+def test_interrupt_does_not_join_frames_before_and_after_the_gap():
+    rule = DecisionRule()
+    updates(rule, frames("palm", 5))
+    rule.interrupt()
+    assert updates(rule, frames("palm", 6)) == [None] * 5 + ["play_pause"]
+
+
+def test_interrupt_does_not_fire_a_held_gesture_again():
+    rule = DecisionRule()
+    updates(rule, frames("palm", 6))
+    rule.interrupt()
+    assert updates(rule, frames("palm", 30)) == [None] * 30
+    updates(rule, frames(None, 3))                 # the hand really leaves: re-armed
+    assert updates(rule, frames("palm", 6))[-1] == "play_pause"
+
+
+def test_interrupt_needs_all_rearm_frames_after_the_gap():
+    rule = DecisionRule()
+    updates(rule, frames("palm", 6) + frames(None, 2))
+    rule.interrupt()
+    assert updates(rule, frames(None, 1) + frames("palm", 6)) == [None] * 7
+
+
+def test_held_volume_repeats_again_after_an_interrupt():
+    rule = DecisionRule()
+    updates(rule, frames("like", 6))
+    rule.interrupt()
+    sent = updates(rule, frames("like", 24))
+    assert [i for i, command in enumerate(sent) if command] == [23]
+
+
 @pytest.mark.parametrize("bad", [
     {"min_frames": 0}, {"threshold": 0.0}, {"threshold": 1.5},
     {"rearm_frames": -1}, {"repeat_delay": 0}, {"repeat_every": 0},
@@ -160,6 +195,12 @@ def test_pick_hand_with_no_hands_returns_none():
 
 def test_pick_hand_tie_returns_the_first():
     assert pick_hand([hand_with_wrist_y(0.4), hand_with_wrist_y(0.4)]) == 0
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, -np.inf])
+def test_pick_hand_skips_a_wrist_that_is_not_finite(bad):
+    assert pick_hand([hand_with_wrist_y(bad), hand_with_wrist_y(0.5)]) == 1
+    assert pick_hand([hand_with_wrist_y(bad)]) is None
 
 
 def test_pick_hand_rejects_wrong_shape():

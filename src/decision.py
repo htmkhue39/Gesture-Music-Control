@@ -106,6 +106,15 @@ class DecisionRule:
         self.locked_label: str | None = None
         self.frames_without_locked = 0
 
+    def interrupt(self) -> None:
+        """The video stopped for a while: frames before and after the gap are not in a row.
+
+        The current run starts again from zero. Unlike `reset`, the last fired gesture stays
+        locked: the hand may have been held through the gap, and then it must not fire twice.
+        """
+        self._extend_run(None)
+        self.frames_without_locked = 0
+
     def update(self, prediction: Prediction) -> str | None:
         """Take the prediction for the next frame; return a command to send, or None."""
         frame_label = self._counted_label(prediction)
@@ -219,6 +228,7 @@ def pick_hand(hand_landmarks: Sequence[np.ndarray]) -> int | None:
     hand_landmarks: one (21, 3) array per detected hand, in normalized image coordinates
     (`hand.landmarks` from src/landmarks.py), so a smaller y is higher in the image.
     Returns the index of the chosen hand (the first one on a tie), or None if there is no hand.
+    A hand whose wrist height is NaN or infinite is skipped.
 
     Why: an idle second hand is often classified as a gesture with high confidence, so a
     threshold cannot filter it. In 1,319 HaGRID images with a gesturing and an idle hand,
@@ -232,6 +242,8 @@ def pick_hand(hand_landmarks: Sequence[np.ndarray]) -> int | None:
         if landmarks.ndim != 2 or landmarks.shape[0] != 21 or landmarks.shape[1] < 2:
             raise ValueError(f"expected (21, 2 or 3) landmarks per hand, got {landmarks.shape}")
         wrist_y = landmarks[0, 1]
+        if not np.isfinite(wrist_y):           # NaN would win: no later hand compares below it
+            continue
         if best_wrist_y is None or wrist_y < best_wrist_y:
             best_index = index
             best_wrist_y = wrist_y

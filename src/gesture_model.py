@@ -110,7 +110,17 @@ class GestureClassifier:
             raise ValueError(f"{path}: classes {saved['classes']} do not match "
                              f"{list(expected_classes)}; retrain with "
                              "python scripts/train_final_model.py")
-        return cls(saved["pipeline"])
+        classifier = cls(saved["pipeline"])
+        # The lists above are only notes saved next to the pipeline: check the pipeline itself.
+        if classifier.pipeline.n_features_in_ != len(UX_COLS):
+            raise ValueError(f"{path}: the pipeline expects {classifier.pipeline.n_features_in_} "
+                             f"features, not {len(UX_COLS)}; retrain with "
+                             "python scripts/train_final_model.py")
+        if sorted(classifier.classes) != sorted(expected_classes):
+            raise ValueError(f"{path}: the pipeline classes {classifier.classes} do not match "
+                             f"{list(expected_classes)}; retrain with "
+                             "python scripts/train_final_model.py")
+        return classifier
 
 
 def best_prediction(probabilities: dict[str, float]) -> Prediction:

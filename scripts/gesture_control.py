@@ -44,6 +44,9 @@ COMMAND_SHOWN_SECONDS = 1.0
 # A Mac camera sometimes fails a few reads (often right after opening): wait this long
 # for a good frame before giving up.
 CAMERA_TIMEOUT_SECONDS = 2.0
+# Two frames further apart than this are not "in a row" for the decision rule. Normal frames
+# come every 33-67 ms (30-15 fps).
+CAMERA_GAP_SECONDS = 0.5
 
 
 def read_frame(cap, timeout_s: float = CAMERA_TIMEOUT_SECONDS) -> np.ndarray | None:
@@ -68,7 +71,8 @@ def classify_frame(hands: list[Hand], width: int, height: int,
     """Classify the highest hand of one frame.
 
     Returns {class: probability} and the index of the chosen hand. No hand, or a hand whose
-    landmarks cannot be normalized (all points on top of each other), gives ({}, None).
+    landmarks cannot be normalized (all points on top of each other) or are not finite numbers,
+    gives ({}, None).
     """
     chosen = pick_hand([hand.landmarks for hand in hands])
     if chosen is None:
@@ -77,6 +81,8 @@ def classify_frame(hands: list[Hand], width: int, height: int,
     try:
         features = hand_features(hand_to_pixels(hand, width, height), hand.handedness)
     except ValueError:
+        return {}, None
+    if not np.isfinite(features).all():
         return {}, None
     return classifier.probabilities(features), chosen
 
@@ -189,6 +195,7 @@ def main(argv: list[str] | None = None) -> int:
     stats = LatencyStats()
     frame_times: deque[float] = deque(maxlen=30)
     last_command, last_command_time = None, 0.0
+    last_frame_time = None
     log_context = FrameLog(args.log) if args.log else nullcontext()
     try:
         with log_context as log, HandDetector(video=True, num_hands=2) as detector:
@@ -202,15 +209,19 @@ def main(argv: list[str] | None = None) -> int:
                           "or try another camera with --camera 1.")
                     break
                 start = time.perf_counter()
-                capture_ms = int(time.monotonic() * 1000)
+                frame_time = time.monotonic()
+                capture_ms = int(frame_time * 1000)
+                if last_frame_time is not None and frame_time - last_frame_time > CAMERA_GAP_SECONDS:
+                    rule.interrupt()
+                last_frame_time = frame_time
                 height, width = frame.shape[:2]
                 # Detect on the raw frame (correct handedness); show a mirror view.
                 hands = detector.detect(frame, timestamp_ms=int(time.monotonic() * 1000))
                 detected = time.perf_counter()
                 result = step(hands, width, height, classifier, rule)
                 classified = time.perf_counter()
-                if result.command is not None:
-                    sender.send(result.command)
+                # Show only commands that were really sent; the log keeps every decision.
+                if result.command is not None and sender.send(result.command):
                     last_command, last_command_time = result.command, time.monotonic()
                 if log:
                     log.write(frame_index, int(time.monotonic() * 1000), result.prediction,

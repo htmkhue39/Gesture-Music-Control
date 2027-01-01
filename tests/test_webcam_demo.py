@@ -51,3 +51,11 @@ def test_draw_hands_uses_the_given_colour():
     f = np.zeros((480, 640, 3), np.uint8)
     wd.draw_hands(f, [_hand()], colour=(255, 0, 0))
     assert (f[:, :, 0] == 255).any() and not (f == (0, 255, 0)).all(axis=2).any()
+
+
+def test_draw_hands_skips_a_hand_with_invalid_landmarks():
+    hand = _hand()
+    hand.landmarks[8, 0] = np.nan
+    f = np.zeros((100, 100, 3), np.uint8)
+    wd.draw_hands(f, [hand])
+    assert f.max() == 0

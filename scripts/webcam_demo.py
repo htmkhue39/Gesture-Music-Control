@@ -36,9 +36,14 @@ def open_camera(index: int = 0) -> cv2.VideoCapture:
 
 
 def draw_hands(frame_bgr: np.ndarray, hands: list[Hand], colour=GREEN) -> None:
-    """Draw each hand's skeleton (lines in `colour`, BGR) and its handedness and score."""
+    """Draw each hand's skeleton (lines in `colour`, BGR) and its handedness and score.
+
+    A hand with a NaN or infinite landmark is skipped: it has no place in the image.
+    """
     h, w = frame_bgr.shape[:2]
     for hand in hands:
+        if not np.isfinite(hand.landmarks).all():
+            continue
         pts = [(int(x * w), int(y * h)) for x, y, _ in hand.landmarks]
         for c in HandLandmarksConnections.HAND_CONNECTIONS:
             cv2.line(frame_bgr, pts[c.start], pts[c.end], colour, 2)
