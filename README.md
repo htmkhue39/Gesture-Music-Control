@@ -363,9 +363,8 @@ MediaPipe finds against hand size and brightness, the hand speed before a loss i
 and the live figures (false commands, delay, replay trade-off). Figure list for the report and
 error notes: [docs/task26-figures-errors.md](docs/task26-figures-errors.md).
 
-300 of the 10,111 HaGRID hands (3 %) carry the landmarks of another hand: when MediaPipe
-finds no hand in the crop, `extract_landmarks.py` takes the best hand of the whole image.
-Without them the final model is 98.9 % right instead of 96.1 %; the model itself barely
+In our landmark table, 300 of the 10,111 HaGRID hands (3 %) carry the landmarks of another
+hand, because of a bug in `extract_landmarks.py` that is now fixed. Without them the final model is 98.9 % right instead of 96.1 %; the model itself barely
 changes when retrained without them.
 
 ### Settings, frame rate and features (tasks 24 and 25)
