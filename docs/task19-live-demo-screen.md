@@ -26,7 +26,7 @@ the program is listening to. Top: frames per second and time per frame. Bottom: 
 | --- | --- | --- |
 | THIS FRAME | The probability of each of the 6 classes for this frame (the **raw prediction**). The most likely class is green when it passes the threshold, orange when it does not. The red line is the threshold. "no hand" when nothing is detected. | `GestureClassifier.probabilities` |
 | DECISION RULE | What the rule (task 15) is doing, and a bar that fills while a gesture is held: `holding palm 3/6`, `palm: sent, change gesture`, `like: held, repeating`, `no_gesture: no command`, `no confident gesture`. | `rule_status(rule)` |
-| COMMAND | The last command sent, for 1 s. | `rule.update` |
+| COMMAND | The last command sent, for 1 s. Not shown if the key press failed. | `rule.update`, `sender.send` |
 | GESTURES | Which gesture does what. | `RuleSettings.commands` |
 
 The two upper blocks show why the decision rule is needed: the bars can jump from frame to

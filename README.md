@@ -133,7 +133,7 @@ player. On macOS, play/pause can open Apple Music if no other player is active.
 - **Wrong or black camera:** try `--camera 1`. On a Mac, a nearby iPhone can take camera 0 as
   Continuity Camera.
 - **Camera busy:** close Teams, Zoom and anything else using the webcam.
-- **Windows, camera blocked or "Camera stopped sending frames":** enable Settings > Privacy &
+- **Windows, camera blocked or "Camera 0 sent no frames":** enable Settings > Privacy &
   security > Camera > Let desktop apps access your camera.
 - **macOS, "not authorized to capture video":** give the terminal camera permission (see above).
 - **Gestures are recognized but the player does not react:** check the Accessibility

@@ -52,7 +52,7 @@ landmarks differ from the landmarks shipped with HaGRID (also made with MediaPip
 
 The 10,111 hands come from 7,541 different people. The no_gesture class is the largest (2,807 hands), which suits its role: it must cover every hand that is not a command.
 
-The whole-image retry has a flaw that we found only in the error analysis (Section **[error analysis]**): it keeps the best hand anywhere in the image, which may be the other hand of the person. For 300 of the 10,111 hands (3.0 %), 239 of them resting second hands, the stored landmarks belong to the other hand. Counting only hands found with their own landmarks, MediaPipe found 94.6 % of the selected hands instead of 97.5 %. We kept these hands in the data, because retraining without them changes the model's accuracy by less than 0.1 point, and report the classifier results both with and without them.
+The whole-image retry had a flaw that we found only in the error analysis (Section **[error analysis]**): it kept the best hand anywhere in the image, which may be the other hand of the person. For 300 of the 10,111 hands (3.0 %), 239 of them resting second hands, the stored landmarks belong to the other hand. Counting only hands found with their own landmarks, MediaPipe found 94.6 % of the selected hands instead of 97.5 %. The extraction code is now fixed, but we did not rebuild the data and kept these hands, because retraining without them changes the model's accuracy by less than 0.1 point, and report the classifier results both with and without them.
 
 ### IPN Hand subset
 

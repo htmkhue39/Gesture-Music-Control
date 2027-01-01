@@ -112,5 +112,6 @@ checks this against `data/landmarks_norm.csv`.
   Sec. 5), so it can differ from the live commands right after a gap of more than 0.5 s. The logs
   of task 22 have two such gaps, both in `linh_normal_typing.csv`, which has no command.
 - No feedback from the player: the program does not know whether music is playing. The window
-  shows a command only if the key press was accepted; the log keeps every decision of the rule.
+  hides a command if the key press raised an error, but macOS can drop a key silently when the
+  Accessibility permission is missing. The log keeps every decision of the rule.
 - Swipe gestures (throw left / right) are not handled here (task 18).

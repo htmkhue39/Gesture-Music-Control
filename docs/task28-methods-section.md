@@ -80,6 +80,8 @@ Each frame gives a prediction: a label and its confidence, or no hand. A frame c
 3. **Re-arm.** The lock is released after `rearm_frames` frames in a row without that label. A frame of the locked label below the threshold does not release it. A short detection gap during a hold therefore does not fire the command again. A different gesture can fire at any time.
 4. **Repeat.** For like and dislike, a held gesture sends its command again after `repeat_delay` frames, then every `repeat_every` frames, like a held key on a keyboard, so the volume keeps changing while the thumb is held.
 
+If the camera delivers no frame for more than 0.5 seconds, the current run starts again from zero, because the frames before and after the gap are not consecutive. The lock is kept, so a gesture held through the gap does not fire twice.
+
 *Table **[settings]**. Settings of the decision rule (frames; milliseconds at 30 frames per second).*
 
 | Setting | Value | At 30 fps |

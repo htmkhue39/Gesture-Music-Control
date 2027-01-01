@@ -230,10 +230,9 @@ def pick_hand(hand_landmarks: Sequence[np.ndarray]) -> int | None:
     Returns the index of the chosen hand (the first one on a tie), or None if there is no hand.
     A hand whose wrist height is NaN or infinite is skipped.
 
-    Why: an idle second hand is often classified as a gesture with high confidence, so a
-    threshold cannot filter it. In 1,319 HaGRID images with a gesturing and an idle hand,
-    the gesturing hand had the higher wrist 90.6 % of the time. HaGRID photos are posed;
-    check this on webcam clips (task 16).
+    Why: when both hands are in view, only the gesturing one should be classified. In 1,039
+    HaGRID images with the landmarks of a gesturing and an idle hand, the gesturing hand had
+    the higher wrist 99.4 % of the time (docs/task15-decision-rule.md). HaGRID photos are posed.
     """
     best_index = None
     best_wrist_y = None

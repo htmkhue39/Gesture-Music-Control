@@ -64,6 +64,7 @@ Precision, F1 and the other feature sets: `results/per_class.csv`. Confusion mat
 The errors are the same as for the RBF SVM (task 11–12, Sec. 4):
 
 - **no_gesture** is the weak class. The idle second hands are recalled at 0.813 (RBF SVM), 0.818 (gradient boosting) and 0.813 (network), the no_gesture class images at 0.98.
+  Most of these errors come from wrong landmarks, not from the classifiers: see the correction in `docs/task11-12-classifiers.md`, Sec. 4.
 - **Like vs dislike** on `ux` is never swapped by any of the three (2,888 hands).
   On `geom` it is 13 times for gradient boosting and 13 for the network, against 15 for the RBF SVM.
 
