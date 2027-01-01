@@ -44,7 +44,7 @@ New in this task: bold. `confusion_ux.png` (tasks 11–12) is replaced by figure
 
 ### 3.1 300 hands carry the landmarks of another hand
 
-**What.** `scripts/extract_landmarks.py` (task 6) runs MediaPipe on a square crop around each annotated HaGRID hand. When MediaPipe finds no hand in the crop, it runs again on the whole image and keeps the hand with the best score, wherever it is. For a resting second hand, which is often relaxed, half hidden or blurred, that is usually the other hand: the one making the gesture. Its landmarks are then stored under the label no_gesture.
+**What.** `scripts/extract_landmarks.py` (task 6) runs MediaPipe on a square crop around each annotated HaGRID hand. When MediaPipe found no hand in the crop, it ran again on the whole image and kept the hand with the best score, wherever it was. For a resting second hand, which is often relaxed, half hidden or blurred, that is usually the other hand: the one making the gesture. Its landmarks are then stored under the label no_gesture.
 
 **How we found it.** 240 of the 245 resting hands that the model misreads are read as the same gesture as the other hand in the image. The crops, however, show hands hanging down, holding a phone or resting on a leg, not gestures. For these hands, the landmarks lie outside the crop of the annotated hand. They also differ from HaGRID's own landmarks of that hand by 4.5 hand sizes (median), against 0.03 for the resting hands that are read correctly. `src/error_analysis.py`, `landmarks_in_crop`, checks this for every hand.
 
@@ -67,7 +67,7 @@ New in this task: bold. `confusion_ux.png` (tasks 11–12) is replaced by figure
   - Task 15, Sec. 3: the highest wrist picks the gesturing hand in 90.6 % of 1,319 pairs. On the 1,039 pairs where both hands have their own landmarks it is 99.4 %; the 23 "ties" are all wrong-hand pairs.
   - Task 23, Table 2, "hand found" counts any hand. Counting only the right hand gives 94.6 % instead of 97.5 %.
   The accuracies of the model comparison (tasks 11, 12, 17) are all measured on the same hands, so the ranking stands. Only the absolute numbers are about 3 points too low.
-- **Fix** (not done; it changes the data of tasks 6–12, 15 and 17): in the whole-image retry, keep a hand only if `landmarks_in_crop` is true, else record "not found". The report can instead give both numbers, as in the table above.
+- **Fix** (after this analysis): in the whole-image retry, `scripts/extract_landmarks.py` now keeps a hand only if `landmarks_in_crop` is true, else it records "not found". The landmark tables, the results of tasks 6–12, 15 and 17 and the demo model were **not** regenerated: they still contain the 300 hands. The report therefore gives both numbers, as in the table above.
 
 ### 3.2 Which gestures are confused
 

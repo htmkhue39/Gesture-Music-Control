@@ -108,5 +108,9 @@ checks this against `data/landmarks_norm.csv`.
   position and scale, so the gap should be small, but live accuracy may be lower than 0.96.
   Record sessions with `--log` to measure it and to tune `--threshold` / `--min-frames`
   (replay a log with `src.decision.to_commands`).
-- No feedback from the player: the program does not know whether music is playing.
+- A replayed log does not apply the camera-gap rule of the live loop (`docs/task15-decision-rule.md`,
+  Sec. 5), so it can differ from the live commands right after a gap of more than 0.5 s. The logs
+  of task 22 have two such gaps, both in `linh_normal_typing.csv`, which has no command.
+- No feedback from the player: the program does not know whether music is playing. The window
+  shows a command only if the key press was accepted; the log keeps every decision of the rule.
 - Swipe gestures (throw left / right) are not handled here (task 18).

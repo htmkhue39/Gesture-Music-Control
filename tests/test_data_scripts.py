@@ -8,7 +8,7 @@ import numpy as np
 
 from scripts import download_hagrid_subset as dl
 from scripts import extract_landmarks as ex
-from src.landmarks import HandDetector
+from src.landmarks import Hand, HandDetector
 
 FIXTURE = Path(__file__).parent / "data" / "hand.jpg"
 
@@ -80,6 +80,42 @@ def test_process_blank_image_is_kept_as_not_detected(tmp_path):
         row = ex.process({"image_id": "b", "label": "palm", "path": str(p),
                           "bbox_x": 0.2, "bbox_y": 0.2, "bbox_w": 0.3, "bbox_h": 0.3}, d, 1.5)
     assert row["detected"] == 0
+
+
+class _RetryDetector:
+    """Finds nothing in the crop, then returns `hands` on the whole image."""
+
+    def __init__(self, hands):
+        self.results = [[], hands]
+
+    def detect(self, img):
+        return self.results.pop(0)
+
+
+def _hand_at(x, y, score):
+    landmarks = np.tile(np.array([x, y, 0], np.float32), (21, 1))
+    return Hand(landmarks, np.zeros((21, 3), np.float32), "Right", score)
+
+
+def _process_with_retry(tmp_path, hands):
+    """The annotated hand is centred at (0.3, 0.3) of a 200 x 200 image."""
+    p = tmp_path / "img.jpg"
+    cv2.imwrite(str(p), np.zeros((200, 200, 3), np.uint8))
+    item = {"image_id": "r", "label": "no_gesture", "path": str(p),
+            "bbox_x": 0.2, "bbox_y": 0.2, "bbox_w": 0.2, "bbox_h": 0.2}
+    return ex.process(item, _RetryDetector(hands), 1.5)
+
+
+def test_whole_image_retry_keeps_the_annotated_hand_not_the_best_score(tmp_path):
+    row = _process_with_retry(tmp_path, [_hand_at(0.8, 0.8, 0.99), _hand_at(0.3, 0.3, 0.6)])
+    assert row["detected"] == 1 and row["hand_score"] == 0.6
+    assert row["x0"] == 60 and row["y0"] == 60
+
+
+def test_whole_image_retry_rejects_another_hand(tmp_path):
+    row = _process_with_retry(tmp_path, [_hand_at(0.8, 0.8, 0.99)])
+    assert row["detected"] == 0 and row["n_hands"] == 1
+    assert "x0" not in row
 
 
 from scripts import download_ipn_subset as ipn

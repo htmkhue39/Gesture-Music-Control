@@ -6,14 +6,13 @@ YouTube Music in a browser, Spotify, Apple Music, Windows media apps.
 """
 from __future__ import annotations
 
-from pynput.keyboard import Controller, Key
-
+# Command -> name of the key in pynput.keyboard.Key.
 COMMAND_KEYS = {
-    "play_pause": Key.media_play_pause,
-    "volume_up": Key.media_volume_up,
-    "volume_down": Key.media_volume_down,
-    "next": Key.media_next,
-    "previous": Key.media_previous,
+    "play_pause": "media_play_pause",
+    "volume_up": "media_volume_up",
+    "volume_down": "media_volume_down",
+    "next": "media_next",
+    "previous": "media_previous",
 }
 
 PERMISSION_HINT = (
@@ -30,14 +29,19 @@ class MediaKeySender:
     """
 
     def __init__(self, controller=None):
+        # Imported here, not at the top: without a display (Linux server, CI) this import fails,
+        # and a dry run does not need it.
+        from pynput.keyboard import Controller, Key
+
         self.controller = controller if controller is not None else Controller()
+        self._keys = {command: Key[name] for command, name in COMMAND_KEYS.items()}
         self._hint_shown = False
 
     def send(self, command: str) -> bool:
         """Press and release the key; return False if the system refused the key press."""
-        if command not in COMMAND_KEYS:
-            raise ValueError(f"unknown command {command!r}; known: {sorted(COMMAND_KEYS)}")
-        key = COMMAND_KEYS[command]
+        if command not in self._keys:
+            raise ValueError(f"unknown command {command!r}; known: {sorted(self._keys)}")
+        key = self._keys[command]
         try:
             self.controller.press(key)
             self.controller.release(key)

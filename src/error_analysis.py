@@ -4,9 +4,10 @@ Pure functions on arrays and table rows; `scripts/error_analysis.py` loads the d
 and writes the tables and figures.
 
 - **Wrong-hand landmarks.** `scripts/extract_landmarks.py` runs MediaPipe on a square crop
-  around each annotated HaGRID hand. When it finds no hand there, it runs again on the whole
-  image and keeps the hand with the best score, wherever it is. For a resting second hand that
-  is often the other, gesturing hand. `landmarks_in_crop` tells whether the stored landmarks
+  around each annotated HaGRID hand. When it found no hand there, it ran again on the whole
+  image and kept the hand with the best score, wherever it was. For a resting second hand that
+  was often the other, gesturing hand. The script now rejects such hands, but the landmark
+  tables made before the fix still contain them. `landmarks_in_crop` tells whether the stored landmarks
   belong to the annotated hand at all.
 - **Confusions** are counted per *kind* of hand: the five gestures, the HaGRID no_gesture
   images, and the resting second hands (also labelled no_gesture), so the two sources of

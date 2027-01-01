@@ -161,6 +161,10 @@ Each frame gives a `Prediction(label, confidence)`; `label=None` means no hand. 
    after `repeat_delay` more frames, then every `repeat_every` frames, until the run ends.
    If a short gap splits the hold, the new run of the still-locked gesture continues
    repeating (counted from the new run) instead of stopping.
+5. **Camera gap.** `interrupt()` ends the run but keeps the lock. The live loop calls it when
+   two frames are more than 0.5 s apart: the frames before and after the gap are not in a row,
+   and a gesture held through the gap does not fire twice. To fire the same gesture again, the
+   hand must leave it for `rearm_frames` frames after the gap.
 
 Settings (`RuleSettings`), in frames; milliseconds at 30 fps:
 

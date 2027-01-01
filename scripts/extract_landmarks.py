@@ -14,6 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import cv2
 import numpy as np
 
+from src.error_analysis import landmarks_in_crop
+
 ROOT = Path(__file__).resolve().parents[1]
 IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp"}
 META = ["image_id", "hand_idx", "label", "source", "user_id", "split", "path", "img_w", "img_h",
@@ -73,7 +75,10 @@ def process(item: dict, detector, margin: float) -> dict:
             lm[:, 2] = lm[:, 2] * side
     if hand is None:
         hands = detector.detect(img)
-        hand = max(hands, key=lambda hd: hd.score) if hands else None
+        # The retry sees every hand in the image: keep only those at the annotated place.
+        candidates = [hd for hd in hands
+                      if bbox is None or landmarks_in_crop(hd.landmarks[:, :2] * [w, h], bbox, w, h, margin)]
+        hand = max(candidates, key=lambda hd: hd.score, default=None)
         if hand is not None:
             lm = hand.landmarks.astype(np.float64).copy()
             lm[:, 0] *= w
